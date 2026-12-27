@@ -7,11 +7,12 @@ NASIL KULLANILIR
 1. N8RO açıksa kapat.
 2. BetterTogether.zip dosyasına sağ tıkla > Tümünü ayıkla. Zip'in içinden açma.
    Çıkan klasörde "BetterTogether" (BetterTogether.cmd) dosyasına çift tıkla.
-3. Sana verilen adresi ve anahtarı yapıştır, Kaydet'e bas (yalnızca ilk sefer).
-4. "Sıraya gir"e bas. "Hazır" yazınca N8RO'yu aç.
+3. Sana verilen adresi ve anahtarı yapıştır, Bağlan'a bas (yalnızca ilk sefer).
+   Sonraki açılışlarda "Sıraya gir"e basman yeter.
+4. "Hazır" yazınca N8RO'yu aç.
 5. N8RO'da 3D Viewer'daki ARDY panelini kullan. İstemci penceresini açık bırak.
 İşin bitince istemciyi kapat; yerin boşalır.
-Pencerenin dili sağ üstten değişir. Sorun olursa Yardım'a ve Bağlantıyı dene'ye bak.
+Pencerenin dili sağ üstten değişir. Sorun olursa Sorular'a ve Bağlantıyı dene'ye bak.
 
 ARDY EKRANDA GÖRÜNMÜYORSA (3D Viewer'da)
 1. Haritada bir kara parçasına yaklaş.

@@ -7,11 +7,12 @@ HOW TO USE IT
 1. Close N8RO if it is open.
 2. Right-click BetterTogether.zip > Extract All. Do not run it from inside the zip.
    In the new folder, double-click "BetterTogether" (BetterTogether.cmd).
-3. Paste the address and key you were given and press Save (first time only).
-4. Press "Join the queue". When it says "Ready", open N8RO.
+3. Paste the address and key you were given and press Connect (first time only).
+   Next time, just press "Join the queue".
+4. When it says "Ready", open N8RO.
 5. Use the ARDY panel in 3D Viewer. Keep the client window open.
 Close the client when you are done; this frees your seat.
-Change the language at the top right. If something fails, see Help and Test connection.
+Change the language at the top right. If something fails, see Questions and Test connection.
 
 IF YOU CANNOT SEE ARDY (in 3D Viewer)
 1. Move close to land on the map.
