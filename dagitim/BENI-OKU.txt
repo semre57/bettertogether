@@ -1,0 +1,42 @@
+﻿BetterTogether, ARDY istemcisi (English: README.txt)
+
+Bu program, ARDY'yi paylaşılan bir ekran kartında çalıştırır.
+NVIDIA kartına veya Python'a ihtiyacın yok. N8RO kurulu olmalı.
+
+NASIL KULLANILIR
+1. N8RO açıksa kapat.
+2. BetterTogether.zip dosyasına sağ tıkla > Tümünü ayıkla. Zip'in içinden açma.
+   Çıkan klasörde "BetterTogether" (BetterTogether.cmd) dosyasına çift tıkla.
+3. Sana verilen adresi ve anahtarı yapıştır, Kaydet'e bas (yalnızca ilk sefer).
+4. "Sıraya gir"e bas. "Hazır" yazınca N8RO'yu aç.
+5. N8RO'da 3D Viewer'daki ARDY panelini kullan. İstemci penceresini açık bırak.
+İşin bitince istemciyi kapat; yerin boşalır.
+Pencerenin dili sağ üstten değişir. Sorun olursa Yardım'a ve Bağlantıyı dene'ye bak.
+
+ARDY EKRANDA GÖRÜNMÜYORSA (3D Viewer'da)
+1. Haritada bir kara parçasına yaklaş.
+2. Soldaki ilk düğme > Terrain: Offline Globe
+3. Aynı panelde Camera > Walk on surface kutusunu işaretle.
+4. Soldaki üçüncü düğme (ARDY) > Spawn ARDY. Karakter ekranın ortasında çıkar.
+5. Start Live Stream ile yürür. Click-to-Walk ile tıkladığın yere gider.
+
+DOSYAYI KONTROL ET VE WINDOWS UYARILARI
+Açmadan önce dosyanın değişmediğini kontrol et. Zip'in olduğu klasörde
+PowerShell açıp şunu yaz:
+    Get-FileHash BetterTogether.zip
+Çıkan kod, arkadaşının sana ayrıca gönderdiği kodla aynı olmalı (büyük/küçük
+harf fark etmez). Aynı değilse açma ve arkadaşına haber ver.
+Windows dosyanın internetten geldiğini söyleyip sorabilir. Kod aynıysa "Çalıştır"
+diyebilirsin. Virüs programın dosyayı engellerse kapatma, arkadaşına haber ver.
+Paketteki programlar Python'ın imzalı programlarıdır; bizim yazdığımız kısım
+ardy_istemci.py, guncelleme.py ve metinler.py dosyalarıdır, Not Defteri ile açıp okuyabilirsin.
+
+BİLMEN GEREKENLER
+- Anahtar sana özeldir, kimseyle paylaşma. Bilgisayarında şifreli saklanır.
+- Anahtar ilk kullandığın bilgisayara bağlanır. Bilgisayar değiştirirsen
+  arkadaşına haber ver, yenisini onaylasın.
+- IP adresin, kullandığın zaman ve istek sayısı kaydedilir, 30 gün sonra silinir.
+  Hareketlerinin içeriği kaydedilmez.
+- Yeni sürüm çıkınca program haber verir; Güncelle'ye basman yeterli.
+- Günlük bir süren vardır, pencerede yazar ve gece yarısı yenilenir. ARDY ekranda
+  dururken de süre işler; kullanmıyorsan N8RO'yu kapat.
