@@ -20,6 +20,8 @@ Use ARDY in N8RO on a computer without an NVIDIA card. The client listens where 
 
 Windows 10 or 11 is required, as for N8RO. The files are not signed with a paid certificate, so Windows may warn you; see the questions below. The codes in `SHA256.txt` let you check your download.
 
+**Use with Claude:** the button on the main page copies ready-made instructions for Claude Code. You can also read them in [CLAUDE-GUIDE.md](CLAUDE-GUIDE.md).
+
 **Frequently asked questions**
 
 <!-- sss-en -->
@@ -94,13 +96,19 @@ BetterTogether may already be open; check the taskbar. Otherwise N8RO has starte
 
 <details><summary>How is the program updated?</summary>
 
-When there is a new version, the main page tells you. Press Update and the program reopens in a few seconds. Your seat, address and key are kept. Only versions signed by the owner are installed.
+When there is a new version, the main page tells you. Press Update and the program reopens in a few seconds. Your seat, address and key are kept. Only versions signed by the owner are installed. The program checks GitHub for new versions; like any website, GitHub sees your IP address.
 
 </details>
 
 <details><summary>How do I remove it?</summary>
 
 If you used the .exe: Windows Settings &gt; Apps &gt; BetterTogether &gt; Uninstall. It asks whether to delete your saved key too. If you used the .zip, close the window and delete the folder.
+
+</details>
+
+<details><summary>Can I use it with Claude?</summary>
+
+Yes. The Use with Claude button on the main page copies ready-made instructions; paste them into Claude Code running on this computer. Do not give Claude your key, it is not needed. Motion that Claude requests also uses your daily time and comes back as data; it does not move the character in N8RO. You can have one motion session at a time: if Claude starts a new one, the motion in N8RO stops.
 
 </details>
 
@@ -126,7 +134,7 @@ Correct your computer's date and time. If they are right, a school network or an
 
 <details><summary>I lost my key or it expired</summary>
 
-Ask the owner for a new key and paste it in Settings. Do not give your key to anyone else.
+Ask the owner for a new key then press Change next to Connection address on the main page and paste it. Do not give your key to anyone else.
 
 </details>
 
@@ -251,6 +259,8 @@ NVIDIA kartı olmayan bilgisayarda N8RO'daki ARDY'yi kullanmanı sağlar. İstem
 
 N8RO gibi Windows 10 veya 11 gerekir. Dosyalar ücretli bir sertifikayla imzalı olmadığı için Windows uyarabilir; aşağıdaki sorulara bak. İndirdiğin dosyayı `SHA256.txt` içindeki kodlarla karşılaştırabilirsin.
 
+**Claude ile kullan:** ana sayfadaki düğme, Claude Code için hazır talimatı kopyalar. Metni [CLAUDE-GUIDE.md](CLAUDE-GUIDE.md) dosyasında da okuyabilirsin.
+
 **Sıkça sorulan sorular**
 
 <!-- sss-tr -->
@@ -325,13 +335,19 @@ BetterTogether zaten açık olabilir; görev çubuğuna bak. Değilse N8RO kendi
 
 <details><summary>Program nasıl güncellenir?</summary>
 
-Yeni sürüm çıkınca ana sayfada haber verir. Güncelle'ye basarsın, program birkaç saniye içinde yeniden açılır. Yerin, adresin ve anahtarın korunur. Yalnızca paylaşım sahibinin imzaladığı sürümler kurulur.
+Yeni sürüm çıkınca ana sayfada haber verir. Güncelle'ye basarsın, program birkaç saniye içinde yeniden açılır. Yerin, adresin ve anahtarın korunur. Yalnızca paylaşım sahibinin imzaladığı sürümler kurulur. Program yeni sürüm için GitHub'a bakar; GitHub, açtığın her site gibi IP adresini görür.
 
 </details>
 
 <details><summary>Nasıl kaldırırım?</summary>
 
 .exe ile kurduysan: Windows Ayarları &gt; Uygulamalar &gt; BetterTogether &gt; Kaldır. Kayıtlı anahtarın da silinsin mi diye sorar. .zip kullandıysan pencereyi kapatıp klasörü silmen yeter.
+
+</details>
+
+<details><summary>Claude ile kullanabilir miyim?</summary>
+
+Evet. Ana sayfadaki Claude ile kullan düğmesi hazır bir talimat kopyalar; bunu bu bilgisayarda çalışan Claude Code'a yapıştır. Anahtarını Claude'a verme, gerekmez. Claude'un istediği hareketler de günlük sürenden düşer ve veri olarak gelir, N8RO'daki karakteri oynatmaz. Aynı anda tek hareket oturumun olabilir: Claude yeni oturum açarsa N8RO'daki hareket durur.
 
 </details>
 
@@ -357,7 +373,7 @@ Bilgisayarının tarihini ve saatini düzelt. Doğruysa araya giren bir okul ağ
 
 <details><summary>Anahtarımı kaybettim veya süresi doldu</summary>
 
-Paylaşım sahibinden yeni anahtar iste ve Ayarlar'da eskisinin yerine yapıştır. Anahtarını başkasına verme.
+Paylaşım sahibinden yeni anahtar iste ve ana sayfada Bağlantı adresi'nin yanındaki Değiştir'e basıp yapıştır. Anahtarını başkasına verme.
 
 </details>
 

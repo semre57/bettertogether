@@ -24,13 +24,15 @@ if BURASI not in sys.path:
     sys.path.append(BURASI)  # sona: buradaki bir dosya Python'ınkinin yerine geçemez; paket Python'ı -I ile açar; yanındaki dosyayı kendiliğinden görmez
 
 import guncelleme  # noqa: E402
+from kilavuz import kilavuz  # noqa: E402
 from metinler import HATALAR, bolumler, dil, dil_sec, sorular, t, windows_dili  # noqa: E402
 
-SURUM = "1.2.0"
+SURUM = "1.2.1"
 PORT = 9560
 KOKLER = os.path.join(BURASI, "kok-sertifikalar.pem")
 BAGLANMA_SURESI, DENEME = 3, 4
 GUNCELLEME_ARASI = 6 * 3600
+GUNCELLEME_HATASI = ("g_guvensiz", "g_acilmadi", "g_yazilamadi")
 GOVDE_SINIRI = 1024 * 1024
 CEVAP_SINIRI = 8 * 1024 * 1024
 YOLLAR = {("GET", "/health"), ("GET", "/tokens"), ("POST", "/session/step"), ("POST", "/session/reset")}
@@ -262,6 +264,10 @@ def hata_metni(kod):
     return t(kod) if kod in HATALAR else t("beklenmeyen", kod=str(kod)[:40])
 
 
+def kisalt(metin, sinir=42):
+    return metin if len(metin) <= sinir else metin[:sinir - 1] + "…"
+
+
 def kod_oku(durum, ham):
     return None if durum == 200 else json.loads(ham)["detail"]["code"]
 
@@ -331,6 +337,14 @@ class Istemci:
 
     def katil(self):
         return self._kuyruk_iste("POST", "/kuyruk/katil")
+
+    def baglan(self):
+        """Yeni kaydedilen adres ve anahtarla sıraya girer; olmazsa nedeni pencerede görünür."""
+        try:
+            self.katil()
+        except (ValueError, KeyError, TypeError):
+            self.durum = {"durum": "hata", "kod": "baglanti_yok"}
+        self.hemen_yokla()
 
     def ayril(self):
         return self._kuyruk_iste("POST", "/kuyruk/ayril")
@@ -498,7 +512,7 @@ def durum_yazisi(d):
     if ad == "baslangic":
         return t("d_baslangic"), t("a_baslangic"), None, "gri"
     if ad == "ayarsiz":
-        return t("d_ayarsiz"), t("a_ayarsiz"), t("b_ayarsiz"), "gri"
+        return t("d_ayarsiz"), t("a_ayarsiz"), None, "gri"
     if ad == "disarida":
         n = d.get("bekleyen", 0)
         return t("d_disarida"), t("a_disarida", n=n) if n else t("a_disarida_bos"), t("b_disarida"), "gri"
@@ -513,20 +527,31 @@ def durum_yazisi(d):
     return t("d_yeni"), t("a_yeni"), t("b_hata"), "kirmizi"
 
 
-RENK = {"zemin": "#f4f5f2", "kart": "#ffffff", "yazi": "#1c2321", "soluk": "#5d6764", "cizgi": "#dde1dc", "ana": "#0b6b57",
-        "gri": "#8a9490", "yesil": "#0b6b57", "sari": "#b36b00", "kirmizi": "#b3261e"}
+RENK = {"zemin": "#f1f5f2", "kart": "#ffffff", "yazi": "#14211d", "soluk": "#566660", "cizgi": "#dde5e0", "alan": "#8a9b94",
+        "ana": "#0b6b57", "ust": "#0b4a3d", "ust_yazi": "#ffffff", "ust_soluk": "#cde3db",
+        "yesil": "#0b6b57", "kirmizi": "#b3261e", "sari": "#8f5600"}
+# Üst paneldeki durum işareti; koyu zeminde okunur.
+DURUM = {"gri": "#a9c4bb", "yesil": "#5cd6b4", "sari": "#ffbe5c", "kirmizi": "#ff8f80"}
+# (dolgu, üstüne gelince, yazı, çizgi, kapalı dolgu, kapalı yazı)
+TUR = {"ana": ("#0b6b57", "#095847", "#ffffff", None, "#dbe5e0", "#66766f"),
+       "ikincil": ("#ffffff", "#e6eee9", "#14211d", "#d3ddd7", "#eef2ef", "#66766f"),
+       "sade": ("#f1f5f2", "#e2ebe6", "#0b6b57", None, "#f1f5f2", "#66766f"),
+       "kart_sade": ("#ffffff", "#e9f1ed", "#0b6b57", None, "#ffffff", "#66766f"),
+       "ust_ana": ("#5cd6b4", "#86e4ca", "#06372c", None, "#2c6557", "#b9d3ca"),
+       "ust_ikincil": ("#21594c", "#2f6a5c", "#ffffff", "#4b8374", "#21594c", "#b9d3ca")}
 
 
 class Pencere:
-    """Tek pencere, dört sayfa: ana, ayar, yardim, deneme. Dil değişince sayfa yeniden çizilir."""
+    """Tek pencere, dört sayfa: ana, yardim, deneme, claude. Dil değişince sayfa yeniden çizilir."""
 
     def __init__(self, istemci):
         import tkinter as tk
+        import cizim
         try:
             ctypes.WinDLL("shcore").SetProcessDpiAwareness(1)  # yazılar bulanık görünmesin
         except (OSError, AttributeError):
             pass
-        self.tk, self.i, self._cagrildi, self._mesgul = tk, istemci, False, False
+        self.tk, self.cizim, self.i, self._cagrildi, self._mesgul = tk, cizim, istemci, False, False
         self._kuruluyor = self._bitti = False
         self._cizilen_g = None
         try:  # görev çubuğunda Python'ın değil bizim simgemiz görünsün
@@ -535,6 +560,7 @@ class Pencere:
             pass
         self.kok = k = tk.Tk()
         self._olcek = k.winfo_fpixels("1i") / 96
+        self._cizer = cizim.Cizer(k, self._olcek)
         self._logo = {}
         for boy in (32, 64, 256):
             try:
@@ -546,10 +572,12 @@ class Pencere:
         k.configure(bg=RENK["zemin"])
         k.resizable(False, False)
         k.protocol("WM_DELETE_WINDOW", self._kapat)
-        k.bind("<Escape>", lambda _: self.sayfa_ac("ana"))
+        k.bind("<Escape>", lambda _: self._vazgec())
         k.bind("<F1>", lambda _: self.sayfa_ac("yardim"))
         self.sayfa, self._acik_soru, self._sonuc = "ana", None, None
+        self._duzenle, self._yazilan, self.adres = False, None, None
         self.sayfa_ac("ana")
+        cizim.baslik_cubugu(k, RENK["zemin"])
         threading.Thread(target=istemci.yokla, daemon=True).start()
         threading.Thread(target=istemci.guncelleme_bekcisi, daemon=True).start()
         self._yenile()
@@ -558,50 +586,45 @@ class Pencere:
     def _px(self, n):
         return round(n * self._olcek)
 
-    def _yazi(self, ust, metin="", boy=10, kalin=False, renk="yazi", en=404, **k):
-        return self.tk.Label(ust, text=metin, bg=ust["bg"], fg=RENK[renk], justify="left", anchor="w", wraplength=self._px(en),
-                             font=("Segoe UI", boy, "bold" if kalin else "normal"), **k)
+    def _yazi(self, ust, metin="", boy=10, kalin=False, renk="yazi", en=408, **k):
+        return self.tk.Label(ust, text=metin, bg=ust["bg"], fg=RENK[renk], justify="left", anchor="w", wraplength=self._px(en), bd=0, padx=0,
+                             font=(self.cizim.KALIN if kalin else self.cizim.YAZI, boy), **k)
 
-    def _dugme(self, ust, metin, islev, ana=False, **k):
-        renk = {"bg": RENK["ana"], "fg": "#ffffff", "activebackground": "#095847", "activeforeground": "#ffffff"} if ana else \
-               {"bg": RENK["kart"], "fg": RENK["yazi"], "activebackground": RENK["zemin"]}
-        b = self.tk.Button(ust, text=metin, command=islev, relief="flat", bd=0, padx=self._px(14), pady=self._px(6), cursor="hand2",
-                           highlightthickness=1, highlightbackground=RENK["ana" if ana else "cizgi"], highlightcolor=RENK["yazi"],
-                           disabledforeground="#c9d6d1" if ana else RENK["gri"],
-                           font=("Segoe UI", 10, "bold" if ana else "normal"), **renk, **k)
-        b.bind("<Return>", lambda _: b.invoke())
-        return b
+    def _dugme(self, ust, metin, islev, tur="ikincil", **k):
+        return self.cizim.Dugme(ust, self._cizer, metin, islev, TUR[tur], kalin=tur in ("ana", "ust_ana"), **k)
 
-    def _kutu(self):
-        c = self.tk.Frame(self.govde, bg=RENK["kart"], highlightthickness=1, highlightbackground=RENK["cizgi"], highlightcolor=RENK["cizgi"],
-                          padx=self._px(18), pady=self._px(16))
+    def _kutu(self, dolgu=RENK["kart"], cizgi=RENK["cizgi"], **k):
+        c = self.cizim.Kutu(self.govde, self._cizer, dolgu, cizgi, **k)
         c.pack(fill="x", pady=(0, self._px(12)))
-        return c
+        return c.ic
+
+    def _satir(self, ust, **k):
+        s = self.tk.Frame(ust, bg=ust["bg"])
+        s.pack(fill="x", **k)
+        return s
 
     # --- sayfalar ---
     def sayfa_ac(self, ad):
-        self.sayfa = ad
+        if self.sayfa == "ana" and self.adres:  # sayfa yeniden çizilirken yarım yazılan kaybolmasın
+            odak = self.kok.focus_get()
+            self._yazilan = self.adres.get(), self.anahtar.get(), odak is self.anahtar.giris
+        self.sayfa, self.adres, self.dugme, self.bilgi = ad, None, None, {}
         for c in self.kok.winfo_children():
             c.destroy()
         self.kok.title(t("pencere"))
-        dis = self.tk.Frame(self.kok, bg=RENK["zemin"], padx=self._px(20), pady=self._px(16))
+        dis = self.tk.Frame(self.kok, bg=RENK["zemin"], padx=self._px(20), pady=self._px(14))
         dis.pack()
-        self.tk.Frame(dis, bg=RENK["zemin"], width=self._px(442)).pack()  # sayfalar aynı genişlikte kalsın
-        ust = self.tk.Frame(dis, bg=RENK["zemin"])
-        ust.pack(fill="x", pady=(0, self._px(12)))
+        self.tk.Frame(dis, bg=RENK["zemin"], width=self._px(444)).pack()  # sayfalar aynı genişlikte kalsın
+        ust = self._satir(dis, pady=(0, self._px(12)))
         logo = self._logo.get(64 if self._olcek >= 1.75 else 32)
-        if ad == "ana" and logo:
-            self.tk.Label(ust, image=logo, bg=RENK["zemin"]).pack(side="left", padx=(0, self._px(10)))
-        self._yazi(ust, t("pencere") if ad == "ana" else t({"ayar": "ayarlar", "yardim": "yardim", "deneme": "dene"}[ad]),
-                   14, True).pack(side="left")
+        if ad != "ana":
+            self._dugme(ust, "←", lambda: self.sayfa_ac("ana"), en=38).pack(side="left", padx=(0, self._px(10)))
+        elif logo:
+            self.tk.Label(ust, image=logo, bg=RENK["zemin"], bd=0).pack(side="left", padx=(0, self._px(10)))
+        self._yazi(ust, t({"ana": "pencere", "yardim": "sorular", "deneme": "dene", "claude": "claude"}[ad]), 14, True, en=300).pack(side="left")
         diger = "en" if dil() == "tr" else "tr"
-        self._dugme(ust, "English" if diger == "en" else "Türkçe", lambda: self.dil_degistir(diger)).pack(side="right")
-        if ad == "ana":
-            self._dugme(ust, t("yardim"), lambda: self.sayfa_ac("yardim")).pack(side="right", padx=self._px(8))
-        else:
-            self._dugme(ust, t("geri"), lambda: self.sayfa_ac("ana")).pack(side="right", padx=self._px(8))
-        self.govde = self.tk.Frame(dis, bg=RENK["zemin"])
-        self.govde.pack(fill="x")
+        self._dugme(ust, "English" if diger == "en" else "Türkçe", lambda: self.dil_degistir(diger), "sade").pack(side="right")
+        self.govde = self._satir(dis)
         getattr(self, "_sayfa_" + ad)()
         self._guncelle()
 
@@ -609,23 +632,25 @@ class Pencere:
         self.i.ayarlar.dil_kaydet(yeni)
         if self.sayfa == "deneme":
             self._sonuc = None
-        yazilan = (self.adres.get(), self.anahtar.get()) if self.sayfa == "ayar" else None
         self.sayfa_ac(self.sayfa)
-        if yazilan:
-            self.adres.set(yazilan[0]), self.anahtar.set(yazilan[1])
+
+    def _vazgec(self):
+        if self.sayfa != "ana" or self._duzenle:
+            self._duzenle, self._yazilan, self.adres = False, None, None
+            self.sayfa_ac("ana")
 
     def _guncelleme_hali(self):
-        return self._kuruluyor, self.i.paket and self.i.paket["surum"], self.i.guncelleme_notu
+        return self._kuruluyor, self.i.paket and self.i.paket["surum"], self.i.guncelleme_notu in GUNCELLEME_HATASI
 
     def _guncelleme_kutusu(self):
         self._cizilen_g = self._guncelleme_hali()
-        if self._kuruluyor or self.i.guncelleme_notu in ("g_guvensiz", "g_acilmadi", "g_yazilamadi"):
+        if self._kuruluyor or self.i.guncelleme_notu in GUNCELLEME_HATASI:
             hata = not self._kuruluyor
-            c = self._kutu()
+            c = self._kutu("#fdeceb", "#f3c9c5") if hata else self._kutu()
             self._yazi(c, t(self.i.guncelleme_notu if hata else "g_kuruluyor"), renk="kirmizi" if hata else "yazi").pack(fill="x")
         elif self.i.paket:
-            c = self._kutu()
-            self._dugme(c, t("g_kur"), self._guncelleme_kur, ana=True).pack(side="right")
+            c = self._kutu("#fff6e2", "#f0dcae", ic_bosluk=(18, 12))
+            self._dugme(c, t("g_kur"), self._guncelleme_kur, "ana", en=100).pack(side="right")
             self._yazi(c, t("g_var", surum=self.i.paket["surum"]), kalin=True, en=290).pack(fill="x")
             self._yazi(c, self.i.paket["not"][dil()], 9, renk="soluk", en=290).pack(fill="x")
 
@@ -643,54 +668,98 @@ class Pencere:
 
     def _sayfa_ana(self):
         self._guncelleme_kutusu()
-        c = self._kutu()
-        satir = self.tk.Frame(c, bg=c["bg"])
-        satir.pack(fill="x")
-        self.nokta = self.tk.Label(satir, text="●", bg=c["bg"], font=("Segoe UI", 14))
-        self.nokta.pack(side="left", padx=(0, self._px(8)))
-        self.baslik = self._yazi(satir, boy=16, kalin=True, en=370)
+        kayitli = bool(self.i.ayarlar.anahtar)
+        c = self._kutu(RENK["ust"], RENK["ust"], ic_bosluk=(18, 18))
+        satir = self._satir(c)
+        self.nokta = self.tk.Label(satir, bg=c["bg"], bd=0)
+        self.nokta.pack(side="left", padx=(0, self._px(12)))
+        self.baslik = self._yazi(satir, boy=17, kalin=True, renk="ust_yazi", en=350)
         self.baslik.pack(side="left")
-        self.aciklama = self._yazi(c, renk="soluk", height=3)
+        self.aciklama = self._yazi(c, renk="ust_soluk", height=2 if kayitli else 1)
         self.aciklama.configure(anchor="nw")
-        self.aciklama.pack(fill="x", pady=(self._px(6), self._px(10)))
-        self.dugme = self._dugme(c, "", self._bas, ana=True)
-        self.dugme.pack(fill="x")
-        self.bilgi = {}
-        if self.i.ayarlar.anahtar:  # ilk açılışta gösterecek bilgi yok, yerinde sorular durur
+        self.aciklama.pack(fill="x", pady=(self._px(10), 0))
+        if kayitli:
+            self.dugme = self._dugme(c, "", self._bas, "ust_ana", en=408, boy=42)
+            self.dugme.pack(pady=(self._px(12), 0))
+        if kayitli and not self._duzenle:
             self._bilgi_kutusu()
-        self._soru_kutusu()
-        alt = self.tk.Frame(self.govde, bg=RENK["zemin"])
-        alt.pack(fill="x")
-        self._dugme(alt, t("ayarlar"), lambda: self.sayfa_ac("ayar")).pack(side="left")
-        self._dugme(alt, t("dene"), self._dene).pack(side="left", padx=self._px(8))
-        self._yazi(alt, t("surum", surum=SURUM), 9, renk="soluk").pack(side="right")
+            self._baglanti_satiri()
+        else:
+            self._baglanti_formu()
+        if not kayitli:  # ilk açılışta sıraya girmeden de okunabilsin
+            alt = self._satir(self.govde)
+            self._dugme(alt, t("tum_sorular", n=len(sorular())), lambda: self._sorulara_git(None), "sade", boy=28).pack(side="right")
+            self._yazi(alt, t("sorular"), 11, True, en=300).pack(side="left")
+            for n in range(3):
+                self._soru_baglantisi(n)
+        else:
+            alt = self._satir(self.govde, pady=(self._px(2), 0))
+            for n, (ad, islev) in enumerate((("sorular_kisa", lambda: self._sorulara_git(None)), ("claude", lambda: self.sayfa_ac("claude")),
+                                             ("dene", self._dene))):
+                self._dugme(alt, t(ad), islev, en=140).pack(side="left", padx=(self._px(12) if n else 0, 0))
+        son = self._satir(self.govde, pady=(self._px(8), 0))
+        self._dugme(son, t("g_ara"), lambda: self._arkada(self.i.guncelleme_ara), "sade", boy=30).pack(side="right")
+        self.g_sonuc = self._yazi(son, boy=9, renk="soluk", en=290)
+        self.g_sonuc.pack(side="left")
 
     def _bilgi_kutusu(self):
         b = self._kutu()
-        b.columnconfigure(1, weight=1)
         for n, ad in enumerate(("kart", "n8ro", "gecikme", "bugun")):
-            self._yazi(b, t(ad), renk="soluk", en=150).grid(row=n, column=0, sticky="w", pady=self._px(2), padx=(0, self._px(16)))
-            self.bilgi[ad] = self._yazi(b, en=260)
-            self.bilgi[ad].grid(row=n, column=1, sticky="w")
-        self.ipucu = self._yazi(self.govde, renk="soluk", en=440, height=2)
-        self.ipucu.configure(anchor="nw")
-        self.ipucu.pack(fill="x", pady=(0, self._px(10)))
+            h = self.tk.Frame(b, bg=b["bg"])
+            h.grid(row=n // 2, column=n % 2, sticky="nw", pady=(self._px(12) if n > 1 else 0, 0))
+            b.columnconfigure(n % 2, minsize=self._px(204))
+            self._yazi(h, t(ad), 9, renk="soluk", en=196).pack(fill="x")
+            self.bilgi[ad] = self._yazi(h, kalin=True, en=196)
+            self.bilgi[ad].pack(fill="x")
 
-    def _soru_kutusu(self):
-        """Giriş ekranındaki SSS; anahtar ve sıra gerekmez. Anahtarı kayıtlı olana tek satır yeter."""
-        if not self.i.ayarlar.anahtar:
-            c = self._kutu()
-            self._yazi(c, t("sorular"), 11, True).pack(fill="x", pady=(0, self._px(4)))
-            for n in range(4):
-                self._soru_baglantisi(c, "▸  " + sorular()[n][0], n)
-            self._soru_baglantisi(c, t("tum_sorular", n=len(sorular())), None, "ana")
-        else:
-            self._dugme(self.govde, t("sorular"), lambda: self._sorulara_git(None)).pack(fill="x", pady=(0, self._px(8)))
+    def _baglanti_satiri(self):
+        c = self._kutu(ic_bosluk=(18, 10))
+        self._dugme(c, t("degistir"), self._duzenlemeye_gec, "kart_sade").pack(side="right")
+        self._yazi(c, t("baglanti"), 9, renk="soluk", en=290).pack(fill="x")
+        self._yazi(c, kisalt(self.i.ayarlar.adres.split("://")[-1]), kalin=True, en=300).pack(fill="x")
 
-    def _soru_baglantisi(self, ust, metin, n, renk="yazi"):
-        b = self.tk.Button(ust, text=metin, command=lambda: self._sorulara_git(n), relief="flat", bd=0, anchor="w", cursor="hand2",
-                           bg=ust["bg"], fg=RENK[renk], activebackground=RENK["zemin"], highlightthickness=1,
-                           highlightbackground=ust["bg"], highlightcolor=RENK["ana"], font=("Segoe UI", 10), pady=self._px(2))
+    def _duzenlemeye_gec(self):
+        self._duzenle, self._yazilan = True, None
+        self.sayfa_ac("ana")
+
+    def _baglanti_formu(self):
+        c, a = self._kutu(), self.i.ayarlar
+        yazilan, self._yazilan = self._yazilan or (a.adres, "", bool(a.adres)), None
+        renkler = RENK["kart"], RENK["yazi"], RENK["alan"], RENK["ana"]
+        for ad, metin, k in (("adres", yazilan[0], {}), ("anahtar", yazilan[1], {"show": "•"})):
+            ust = self._satir(c)
+            self._yazi(ust, t(ad), 9, True, en=200).pack(side="left")
+            if ad == "anahtar":
+                self.goster = self._dugme(ust, t("goster"), self._goster, "kart_sade", boy=24)
+                self.goster.pack(side="right")
+            alan = self.cizim.Alan(c, self._cizer, metin, 408, renkler, **k)
+            alan.pack(pady=(self._px(4), self._px(10)))
+            alan.giris.bind("<Return>", lambda _: self._kaydet())
+            setattr(self, ad, alan)
+        self.not_ = self._yazi(c, boy=9, renk="soluk")
+        if a.anahtar:
+            self._not_yaz("anahtar_kayitli", "soluk")
+        alt = self._satir(c)
+        if a.anahtar:
+            self._dugme(alt, t("vazgec"), self._vazgec, en=120, boy=42).pack(side="left", padx=(0, self._px(10)))
+        self._dugme(alt, t("baglan"), self._kaydet, "ana", en=278 if a.anahtar else 408, boy=42).pack(side="left")
+        if not a.anahtar:
+            self._yazi(c, t("gizlilik"), 9, renk="soluk").pack(fill="x", pady=(self._px(10), 0))
+        (self.anahtar if yazilan[2] else self.adres).giris.focus_set()
+
+    def _not_yaz(self, ad, renk):
+        self.not_.configure(text=t(ad), fg=RENK[renk])
+        self.not_.pack(fill="x", pady=(0, self._px(10)), after=self.anahtar)
+
+    def _goster(self):
+        gizli = not self.anahtar.giris["show"]
+        self.anahtar.giris.configure(show="•" if gizli else "")
+        self.goster.ayarla(t("goster" if gizli else "gizle"))
+
+    def _soru_baglantisi(self, n):
+        b = self.tk.Button(self.govde, text="›  " + sorular()[n][0], command=lambda: self._sorulara_git(n), relief="flat", bd=0, anchor="w",
+                           cursor="hand2", bg=RENK["zemin"], fg=RENK["ana"], activebackground=TUR["sade"][1], activeforeground=RENK["ana"],
+                           highlightthickness=1, highlightbackground=RENK["zemin"], highlightcolor=RENK["ana"], font=(self.cizim.YAZI, 10), pady=0)
         b.bind("<Return>", lambda _: b.invoke())
         b.pack(fill="x")
 
@@ -698,59 +767,37 @@ class Pencere:
         self._acik_soru = n
         self.sayfa_ac("yardim")
 
-    def _sayfa_ayar(self):
-        c, a = self._kutu(), self.i.ayarlar
-        self.adres, self.anahtar = self.tk.StringVar(value=a.adres), self.tk.StringVar()
-        goster = self.tk.BooleanVar(value=False)
-
-        def giris(ad, degisken, **k):
-            self._yazi(c, t(ad), 9, renk="soluk").pack(fill="x")
-            e = self.tk.Entry(c, textvariable=degisken, font=("Segoe UI", 11), relief="flat", highlightthickness=1, bg="#ffffff",
-                              fg=RENK["yazi"], highlightbackground=RENK["gri"], highlightcolor=RENK["ana"], **k)
-            e.pack(fill="x", ipady=self._px(5), pady=(self._px(2), self._px(10)))
-            e.bind("<Return>", lambda _: self._kaydet())
-            return e
-        ilk = giris("adres", self.adres)
-        anahtar = giris("anahtar", self.anahtar, show="•")
-        self.tk.Checkbutton(c, text=t("goster"), variable=goster, bg=c["bg"], activebackground=c["bg"], font=("Segoe UI", 9),
-                            command=lambda: anahtar.configure(show="" if goster.get() else "•")).pack(anchor="w")
-        self.not_ = self._yazi(c, t("anahtar_kayitli" if a.anahtar else "anahtar_iste"), renk="soluk")
-        self.not_.pack(fill="x", pady=self._px(8))
-        self._dugme(c, t("kaydet"), self._kaydet, ana=True).pack(fill="x")
-        self._yazi(self.govde, t("gizlilik"), 9, renk="soluk", en=440).pack(fill="x")
-        alt = self.tk.Frame(self.govde, bg=RENK["zemin"])
-        alt.pack(fill="x", pady=(self._px(10), 0))
-        self._dugme(alt, t("g_ara"), lambda: self._arkada(self.i.guncelleme_ara)).pack(side="right")
-        self.g_sonuc = self._yazi(alt, renk="soluk", en=280)
-        self.g_sonuc.pack(side="left")
-        (anahtar if a.adres else ilk).focus_set()
-
     def _sayfa_yardim(self):
-        self._yazi(self.govde, t("sorular"), 11, True).pack(fill="x", pady=(0, self._px(8)))
-        cerceve = self.tk.Frame(self.govde, bg=RENK["kart"], highlightthickness=1, highlightbackground=RENK["cizgi"])
-        cerceve.pack(fill="x")
-        cubuk = self.tk.Scrollbar(cerceve)
+        c = self._kutu(ic_bosluk=(6, 10))
+        self.metin = m = self.tk.Text(c, width=10, height=25, wrap="word", relief="flat", bd=0, bg=RENK["kart"], fg=RENK["yazi"],
+                                      font=(self.cizim.YAZI, 10), padx=self._px(12), pady=0, cursor="arrow", highlightthickness=0)
+        cubuk = self.cizim.Kaydirma(c, self._cizer, m, "#c3d0c9", "#8a9b94")
         cubuk.pack(side="right", fill="y")
-        self.metin = m = self.tk.Text(cerceve, width=10, height=19, wrap="word", relief="flat", bg=RENK["kart"], fg=RENK["yazi"],
-                                      font=("Segoe UI", 10), padx=self._px(16), pady=self._px(10), cursor="arrow",
-                                      yscrollcommand=cubuk.set, highlightthickness=0)
+        m.configure(yscrollcommand=cubuk.set)
         m.pack(side="left", fill="both", expand=True)
-        cubuk.configure(command=m.yview)
-        m.tag_configure("cevap", foreground=RENK["soluk"], lmargin1=self._px(18), lmargin2=self._px(18), spacing3=self._px(3))
-        m.tag_configure("bolum", foreground=RENK["ana"], font=("Segoe UI", 9, "bold"), spacing1=self._px(14), spacing3=self._px(2))
+        m.tag_configure("cevap", foreground=RENK["soluk"], lmargin1=self._px(18), lmargin2=self._px(18), spacing1=self._px(1), spacing3=self._px(3))
+        m.tag_configure("bolum", foreground=RENK["ana"], font=(self.cizim.KALIN, 11), spacing1=self._px(18), spacing3=self._px(4))
         basliklar = {n: b for b, n in bolumler()}
         for n, (soru, cevap) in enumerate(sorular()):
             if n in basliklar:
                 m.insert("end", basliklar[n] + "\n", "bolum")
             etiket = f"soru{n}"
-            m.tag_configure(etiket, font=("Segoe UI", 10, "bold"), spacing1=self._px(8), spacing3=self._px(4), lmargin2=self._px(18))
+            m.tag_configure(etiket, font=(self.cizim.KALIN if n == self._acik_soru else self.cizim.YAZI, 10), spacing1=self._px(6),
+                            spacing3=self._px(6), lmargin2=self._px(18))
             m.tag_bind(etiket, "<Button-1>", lambda _, n=n: self._soru_ac(n))
-            m.tag_bind(etiket, "<Enter>", lambda _: m.configure(cursor="hand2"))
-            m.tag_bind(etiket, "<Leave>", lambda _: m.configure(cursor="arrow"))
+            m.tag_bind(etiket, "<Enter>", lambda _, e=etiket: (m.configure(cursor="hand2"), m.tag_configure(e, foreground=RENK["ana"])))
+            m.tag_bind(etiket, "<Leave>", lambda _, e=etiket: (m.configure(cursor="arrow"), m.tag_configure(e, foreground=RENK["yazi"])))
             m.insert("end", ("▾  " if n == self._acik_soru else "▸  ") + soru + "\n", etiket)
             if n == self._acik_soru:
                 m.insert("end", cevap + "\n", "cevap")
         m.configure(state="disabled")
+        if self._acik_soru is not None:
+            self._soruyu_goster()
+
+    def _soruyu_goster(self):
+        self.kok.update_idletasks()
+        self.metin.see(f"soru{self._acik_soru + 1}.first" if self._acik_soru + 1 < len(sorular()) else "end")
+        self.metin.see(f"soru{self._acik_soru}.first")
 
     def _soru_ac(self, n):
         yer = self.metin.yview()[0]
@@ -759,8 +806,7 @@ class Pencere:
         self.kok.update_idletasks()
         self.metin.yview_moveto(yer)
         if self._acik_soru is not None:
-            self.metin.see(f"soru{n + 1}.first" if n + 1 < len(sorular()) else "end")
-            self.metin.see(f"soru{n}.first")
+            self._soruyu_goster()
 
     def _dene(self):
         self._sonuc = None
@@ -768,8 +814,8 @@ class Pencere:
 
     def _sayfa_deneme(self):
         self.sonuc_kutusu = self._kutu()
-        self._yazi(self.govde, t("deneme_not"), 9, renk="soluk", en=440).pack(fill="x", pady=(0, self._px(10)))
-        self.kopya = self._dugme(self.govde, t("kopyala"), self._kopyala, state="disabled")
+        self._yazi(self.govde, t("deneme_not"), 9, renk="soluk", en=440).pack(fill="x", pady=(0, self._px(12)))
+        self.kopya = self._dugme(self.govde, t("kopyala"), self._kopyala, en=444, boy=42)
         self.kopya.pack(anchor="w")
         self._cizilen = object()
         if self._sonuc is None:
@@ -780,10 +826,26 @@ class Pencere:
                     self._sonuc = [(False, t("s_ulasma"), t("baglanti_yok"))]
             self._arkada(calis)
 
+    def _sayfa_claude(self):
+        c = self._kutu()
+        self._yazi(c, t("c_ne")).pack(fill="x", pady=(0, self._px(12)))
+        for n, adim in enumerate(t("c_adimlar").split("\n"), 1):
+            s = self._satir(c, pady=self._px(3))
+            boy = self._px(26)
+            self.tk.Label(s, text=str(n), image=self._cizer.kutu(boy, boy, boy // 2, "#dcf3ea", c["bg"]), compound="center", bd=0, bg=c["bg"],
+                          fg=RENK["ana"], font=(self.cizim.KALIN, 10)).pack(side="left", padx=(0, self._px(10)))
+            self._yazi(s, adim, en=370).pack(side="left")
+        self.kopya = self._dugme(c, t("c_kopyala"), lambda: self._panoya(kilavuz(dil())), "ana", en=408, boy=42)
+        self.kopya.pack(pady=(self._px(14), 0))
+        self._yazi(self.govde, t("c_not"), 9, renk="soluk", en=440).pack(fill="x")
+
     def _kopyala(self):
+        self._panoya(self.sonuc_metni())
+
+    def _panoya(self, metin):
         self.kok.clipboard_clear()
-        self.kok.clipboard_append(self.sonuc_metni())
-        self.kopya["text"] = t("kopyalandi")
+        self.kok.clipboard_append(metin)
+        self.kopya.ayarla(t("kopyalandi"))
 
     def sonuc_metni(self):
         return "\n".join([f"BetterTogether {SURUM}  {time.strftime('%Y-%m-%d %H:%M')}  {self.i.ayarlar.adres}",
@@ -804,8 +866,6 @@ class Pencere:
         threading.Thread(target=calis, daemon=True).start()
 
     def _bas(self):
-        if not self.i.ayarlar.anahtar:
-            return self.sayfa_ac("ayar")
         d = self.i.durum.get("durum")
         self._arkada({"disarida": self.i.katil, "sira_sende": self.i.katil, "bekliyor": self.i.ayril,
                       "koltukta": self.i.ayril}.get(d, self.i.hemen_yokla))
@@ -818,51 +878,55 @@ class Pencere:
                 raise IstemciHatasi("adres_degisti")
             a.kaydet(self.adres.get(), self.anahtar.get() or a.anahtar)
         except (IstemciHatasi, OSError) as e:
-            self.not_.configure(text=t(str(e) if isinstance(e, IstemciHatasi) else "kaydedilemedi"), fg=RENK["kirmizi"])
-            return
+            return self._not_yaz(str(e) if isinstance(e, IstemciHatasi) else "kaydedilemedi", "kirmizi")
         self.i.durum, self.i.kart = {"durum": "baslangic"}, None
-        self.i.hemen_yokla()
+        self._arkada(self.i.baglan)
+        self._duzenle, self._yazilan, self.adres = False, None, None
         self.sayfa_ac("ana")
 
     def _guncelle(self):
         if self.sayfa == "ana" and self._cizilen_g != self._guncelleme_hali():
             return self.sayfa_ac("ana")
-        if self.sayfa == "ayar":
+        if self.sayfa == "ana":
             p, n = self.i.paket, self.i.guncelleme_notu
-            self.g_sonuc["text"] = t("g_var", surum=p["surum"]) if p else t(n) if n else t("surum", surum=SURUM)
-        elif self.sayfa == "ana":
+            self._yaz(self.g_sonuc, t("surum", surum=SURUM) if p or not n or n in GUNCELLEME_HATASI else t(n))
             d = self.i.durum if self.i.ayarlar.anahtar else {"durum": "ayarsiz"}
             baslik, aciklama, dugme, renk = durum_yazisi(d)
-            self.nokta["fg"] = RENK[renk]
-            self.baslik["text"], self.aciklama["text"] = baslik, aciklama
-            self.dugme.configure(text=dugme or t("b_disarida"),
-                                 state="normal" if dugme and not self._mesgul and not self._kuruluyor else "disabled")
-            ayril = d.get("durum") in ("koltukta", "bekliyor")  # çıkış düğmesi asıl iş gibi görünmesin
-            self.dugme.configure(bg="#e6e9e5" if ayril else RENK["ana"], fg=RENK["yazi"] if ayril else "#ffffff",
-                                 activebackground=RENK["zemin"] if ayril else "#095847",
-                                 activeforeground=RENK["yazi"] if ayril else "#ffffff",
-                                 highlightbackground=RENK["gri" if ayril else "ana"])
+            if d.get("durum") == "koltukta" and self.i.son_n8ro is None and d.get("kalan_saniye") is None:
+                aciklama = t("n8ro_ipucu")
+            self.nokta["image"] = self._cizer.durum(self._px(30), DURUM[renk], RENK["ust"])
+            self._yaz(self.baslik, baslik), self._yaz(self.aciklama, aciklama)
+            if self.dugme:  # çıkış düğmesi asıl iş gibi görünmesin
+                self.dugme.ayarla(dugme or t("b_disarida"), TUR["ust_ikincil" if d.get("durum") in ("koltukta", "bekliyor") else "ust_ana"],
+                                  bool(dugme) and not self._mesgul and not self._kuruluyor)
             if not self.bilgi:
                 return
-            self.bilgi["kart"]["text"] = self.i.kart or t("kart_yok")
-            self.bilgi["n8ro"]["text"] = self.i.n8ro_yazisi()
             k = self.i.gunluk_kalan
-            az = type(k) is int and k <= 300
-            self.bilgi["bugun"].configure(fg=RENK["sari" if az else "yazi"], text=(
-                t("bugun_sinirsiz") if k is None else t("bugun_kalan", n=-(-k // 60)) if type(k) is int else t("bugun_yok")))
-            self.bilgi["gecikme"]["text"] = f"{self.i.gecikme} ms" if self.i.gecikme else t("gecikme_yok")
-            self.ipucu["text"] = t("n8ro_ipucu") if d.get("durum") == "koltukta" and self.i.son_n8ro is None else ""
+            self._yaz(self.bilgi["kart"], self.i.kart or t("kart_yok"))
+            self._yaz(self.bilgi["n8ro"], self.i.n8ro_yazisi())
+            self._yaz(self.bilgi["bugun"], t("bugun_sinirsiz") if k is None else t("bugun_kalan", n=-(-k // 60)) if type(k) is int
+                      else t("bugun_yok"), "sari" if type(k) is int and k <= 300 else "yazi")
+            self._yaz(self.bilgi["gecikme"], f"{self.i.gecikme} ms" if self.i.gecikme else t("gecikme_yok"))
         elif self.sayfa == "deneme" and self._cizilen is not self._sonuc:
             self._cizilen = self._sonuc
             for c in self.sonuc_kutusu.winfo_children():
                 c.destroy()
             for ok, ad, sonuc in self._sonuc or [(None, t("deneniyor"), "")]:
-                s = self.tk.Frame(self.sonuc_kutusu, bg=RENK["kart"])
-                s.pack(fill="x", pady=self._px(3))
-                self._yazi(s, {True: "✓", False: "✗", None: "…"}[ok], 11, True,
-                           {True: "yesil", False: "kirmizi", None: "soluk"}[ok]).pack(side="left", anchor="n", padx=(0, self._px(8)))
-                self._yazi(s, f"{ad}: {sonuc}" if sonuc else ad, en=370).pack(side="left")
-            self.kopya["state"] = "normal" if self._sonuc else "disabled"
+                s = self._satir(self.sonuc_kutusu, pady=self._px(5))
+                self._yazi(s, {True: "✓", False: "✕", None: "…"}[ok], 12, True,
+                           {True: "yesil", False: "kirmizi", None: "soluk"}[ok]).pack(side="left", anchor="n", padx=(0, self._px(10)))
+                yan = self.tk.Frame(s, bg=s["bg"])
+                yan.pack(side="left")
+                self._yazi(yan, ad, kalin=True, en=370).pack(fill="x")
+                if sonuc:
+                    self._yazi(yan, sonuc, renk="soluk", en=370).pack(fill="x")
+            self.kopya.ayarla(acik=bool(self._sonuc))
+
+    def _yaz(self, etiket, metin, renk=None):
+        if etiket["text"] != metin:
+            etiket["text"] = metin
+        if renk:
+            etiket["fg"] = RENK[renk]
 
     def _yenile(self):
         if self._bitti:  # yeni sürüm açıldı
@@ -904,7 +968,8 @@ def main():
         tkinter.Tk().withdraw()
         messagebox.showerror(t("pencere"), t("port_dolu"))
         return
-    p = Pencere(istemci)
+    global _pencere  # program bitene kadar tutulur: Tk'yi başka iş parçacığı silerse Tcl çöker
+    _pencere = p = Pencere(istemci)
     if isaret:
         p.kok.after(700, lambda: open(isaret, "w").close())
     p.kok.mainloop()

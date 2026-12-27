@@ -15,9 +15,10 @@ import sys
 
 BURASI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BURASI)
+import kilavuz  # noqa: E402
 import metinler  # noqa: E402
 
-DOSYALAR = ("metinler.py", "guncelleme.py", "kok-sertifikalar.pem", "BENI-OKU.txt", "README.txt",
+DOSYALAR = ("metinler.py", "kilavuz.py", "cizim.py", "guncelleme.py", "kok-sertifikalar.pem", "BENI-OKU.txt", "README.txt",
             "logo-32.png", "logo-64.png", "logo-256.png", "ardy_istemci.py")
 
 
@@ -65,6 +66,8 @@ def readme_yaz():
         assert sayi == 1
     with open(yol, "w", encoding="utf-8", newline="\n") as f:
         f.write(s)
+    with open(os.path.join(BURASI, "CLAUDE-GUIDE.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(kilavuz.md())
 
 
 def main():

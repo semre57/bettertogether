@@ -67,25 +67,24 @@ HATALAR = {
                   "This address was not found. Sharing may be off. Also check the address and your internet."),
     "sertifika": ("Güvenli bağlantı doğrulanamadı. Bilgisayarının tarihini ve saatini kontrol et.",
                   "The secure connection could not be verified. Check your computer's date and time."),
-    "ayar_yok": ("Önce adresi ve anahtarı kaydet.", "Save the address and key first."),
+    "ayar_yok": ("Önce adresi ve anahtarı gir.", "Enter the address and key first."),
     "adres_bozuk": ("Adres geçersiz. Örnek: https://ornek.adres", "The address is not valid. Example: https://example.address"),
     "adres_sifresiz": ("Adres https:// ile başlamalı; yoksa anahtarın yolda görülebilir.",
                        "The address must start with https://, or others could see your key on the way."),
     "adres_kendisi": ("Bu adres istemcinin kendisi.", "This address is the client itself."),
     "anahtar_bozuk": ("Anahtar 'ardy_' ile başlamalı. Eksiksiz yapıştırdığından emin ol.",
                       "The key must start with 'ardy_'. Make sure you pasted all of it."),
-    "kaydedilemedi": ("Ayarlar kaydedilemedi. Diskte yer olduğundan emin ol.", "Settings could not be saved. Check your disk space."),
+    "kaydedilemedi": ("Adres ve anahtar kaydedilemedi. Diskte yer olduğundan emin ol.", "The address and key could not be saved. Check your disk space."),
 }
 
 METINLER = {
     **HATALAR,
     "pencere": ("BetterTogether", "BetterTogether"),
-    "ayarlar": ("Ayarlar", "Settings"), "yardim": ("Yardım", "Help"), "geri": ("Geri", "Back"),
     "beklenmeyen": ("Beklenmeyen hata: {kod}", "Unexpected error: {kod}"),
     "d_baslangic": ("Bağlanıyor…", "Connecting…"), "a_baslangic": ("Birkaç saniye sürebilir.", "This can take a few seconds."),
     "d_ayarsiz": ("Hoş geldin", "Welcome"),
-    "a_ayarsiz": ("Başlamak için sana verilen adresi ve anahtarı kaydet.", "To start, save the address and key you were given."),
-    "b_ayarsiz": ("Adresi ve anahtarı gir", "Enter address and key"),
+    "a_ayarsiz": ("Kartını paylaşan kişiden aldığın adresi ve anahtarı yapıştır.",
+                  "Paste the address and key from the person sharing their card."),
     "d_disarida": ("Bağlı değilsin", "Not connected"),
     "a_disarida_bos": ("Sırada bekleyen yok.", "Nobody is waiting."),
     "a_disarida": ("Sırada bekleyen: {n}", "People waiting: {n}"), "b_disarida": ("Sıraya gir", "Join the queue"),
@@ -111,18 +110,17 @@ METINLER = {
                    "Next is N8RO: open it and use the ARDY panel in 3D Viewer. If N8RO is already open, close and reopen it."),
     "bugun": ("Bugünkü süre", "Time today"), "bugun_yok": ("Bağlanınca görünür", "Shown after connecting"),
     "bugun_kalan": ("{n} dakika kaldı", "{n} min left"), "bugun_sinirsiz": ("Sınırsız", "Unlimited"),
-    "adres": ("Adres", "Address"), "anahtar": ("Anahtar", "Key"), "dil": ("Dil", "Language"),
+    "adres": ("Adres", "Address"), "anahtar": ("Anahtar", "Key"),
+    "baglanti": ("Bağlantı adresi", "Connection address"), "degistir": ("Değiştir", "Change"),
+    "baglan": ("Bağlan", "Connect"), "vazgec": ("Vazgeç", "Cancel"),
     "anahtar_kayitli": ("Anahtar kayıtlı. Yalnızca değiştireceksen yenisini yapıştır.",
                         "Your key is saved. Paste a new one only to replace it."),
-    "anahtar_iste": ("İkisini de paylaşım sahibinden alırsın.", "You get both from the person who shares their card."),
     "adres_degisti": ("Adres değişti. Güvenlik için anahtarı yeniden yapıştır.", "The address changed. For safety, paste the key again."),
-    "goster": ("Yazdığım anahtarı göster", "Show the key I typed"), "kaydet": ("Kaydet", "Save"),
+    "goster": ("Göster", "Show"), "gizle": ("Gizle", "Hide"),
     "gizlilik": ("IP adresin, kullandığın zaman ve istek sayısı kaydedilir, 30 gün sonra silinir. Hareketlerinin içeriği "
-                 "kaydedilmez. Anahtarın yalnızca bu bilgisayarda çalışır ve burada şifreli saklanır. Program yeni sürüm "
-                 "için GitHub'a bakar; GitHub, açtığın her site gibi IP adresini görür.",
+                 "kaydedilmez. Anahtarın yalnızca bu bilgisayarda çalışır ve burada şifreli saklanır.",
                  "Your IP address, usage times and number of requests are recorded and deleted after 30 days. The content of "
-                 "your motions is not recorded. Your key works only on this computer and is stored encrypted. The program "
-                 "checks GitHub for new versions; like any website, GitHub sees your IP address."),
+                 "your motions is not recorded. Your key works only on this computer and is stored encrypted."),
     "surum": ("Sürüm {surum}", "Version {surum}"), "g_ara": ("Güncelleme ara", "Check for updates"),
     "g_var": ("Yeni sürüm var: {surum}", "New version available: {surum}"), "g_kur": ("Güncelle", "Update"),
     "g_yok": ("En güncel sürümü kullanıyorsun.", "You have the latest version."),
@@ -143,7 +141,17 @@ METINLER = {
     "s_anahtar": ("Anahtar", "Key"), "s_gecerli": ("geçerli", "valid"), "s_ardy": ("ARDY", "ARDY"),
     "s_hazir": ("hazır, {kart}", "ready, {kart}"),
     "sorular": ("Sıkça sorulan sorular", "Frequently asked questions"),
-    "tum_sorular": ("Bütün sorular ({n})", "All questions ({n})"),
+    "sorular_kisa": ("Sorular", "Questions"), "tum_sorular": ("Tümü ({n})", "All ({n})"),
+    "claude": ("Claude ile kullan", "Use with Claude"),
+    "c_ne": ("Claude'un ARDY'yi doğru kullanması için hazır bir talimat: istekler, sınırlar, örnek kod ve hatalar.",
+             "Ready-made instructions that teach Claude to use ARDY: requests, limits, example code and errors."),
+    "c_adimlar": ("Talimatı kopyala.\nBu bilgisayarda çalışan Claude Code'a yapıştır.\nAltına ne istediğini yaz.",
+                  "Copy the instructions.\nPaste them into Claude Code running on this computer.\nAdd what you want below them."),
+    "c_kopyala": ("Talimatı kopyala", "Copy instructions"),
+    "c_not": ("Anahtarın talimatta yer almaz, Claude'a da verme. Claude'un istekleri de senin günlük sürenden düşer. Tarayıcıdaki "
+              "Claude sohbeti bu bilgisayardaki ARDY'ye ulaşamaz, ama kod yazmana yardım edebilir.",
+              "The instructions do not contain your key; do not give it to Claude either. Claude's requests also use your daily time. "
+              "The Claude chat in a browser cannot reach ARDY on this computer, but it can help you write code."),
     "port_dolu": ("9560 numaralı port dolu.\n\nBu program zaten açık olabilir ya da N8RO kendi ARDY'sini başlatmış olabilir. "
                   "N8RO'yu kapat, önce bu programı, sonra N8RO'yu aç.",
                   "Port 9560 is in use.\n\nThis program may already be open, or N8RO may have started its own ARDY. "
@@ -205,14 +213,25 @@ BOLUMLER = [
            'BetterTogether may already be open; check the taskbar. Otherwise N8RO has started its own ARDY: close N8RO completely, open BetterTogether first, then N8RO. If that does not help, restart the computer.'),
         _s("Program nasıl güncellenir?",
            "Yeni sürüm çıkınca ana sayfada haber verir. Güncelle'ye basarsın, program birkaç saniye içinde yeniden açılır. "
-           "Yerin, adresin ve anahtarın korunur. Yalnızca paylaşım sahibinin imzaladığı sürümler kurulur.",
+           "Yerin, adresin ve anahtarın korunur. Yalnızca paylaşım sahibinin imzaladığı sürümler kurulur. "
+           "Program yeni sürüm için GitHub'a bakar; GitHub, açtığın her site gibi IP adresini görür.",
            "How is the program updated?",
            "When there is a new version, the main page tells you. Press Update and the program reopens in a few seconds. "
-           "Your seat, address and key are kept. Only versions signed by the owner are installed."),
+           "Your seat, address and key are kept. Only versions signed by the owner are installed. "
+           "The program checks GitHub for new versions; like any website, GitHub sees your IP address."),
         _s('Nasıl kaldırırım?',
            '.exe ile kurduysan: Windows Ayarları > Uygulamalar > BetterTogether > Kaldır. Kayıtlı anahtarın da silinsin mi diye sorar. .zip kullandıysan pencereyi kapatıp klasörü silmen yeter.',
            'How do I remove it?',
            'If you used the .exe: Windows Settings > Apps > BetterTogether > Uninstall. It asks whether to delete your saved key too. If you used the .zip, close the window and delete the folder.'),
+        _s('Claude ile kullanabilir miyim?',
+           "Evet. Ana sayfadaki Claude ile kullan düğmesi hazır bir talimat kopyalar; bunu bu bilgisayarda çalışan Claude Code'a yapıştır. "
+           "Anahtarını Claude'a verme, gerekmez. Claude'un istediği hareketler de günlük sürenden düşer ve veri olarak gelir, N8RO'daki "
+           "karakteri oynatmaz. Aynı anda tek hareket oturumun olabilir: Claude yeni oturum açarsa N8RO'daki hareket durur.",
+           'Can I use it with Claude?',
+           "Yes. The Use with Claude button on the main page copies ready-made instructions; paste them into Claude Code running on this "
+           "computer. Do not give Claude your key, it is not needed. Motion that Claude requests also uses your daily time and comes back "
+           "as data; it does not move the character in N8RO. You can have one motion session at a time: if Claude starts a new one, the "
+           "motion in N8RO stops."),
     ]),
     (('Bağlantı sorunları', 'Connection problems'), [
         _s('Bağlanamıyorum, nereden başlamalıyım?',
@@ -228,9 +247,9 @@ BOLUMLER = [
            'It says "The secure connection could not be verified"',
            "Correct your computer's date and time. If they are right, a school network or an antivirus that scans secure sites may be in the way; try another network. In this case the program never sends your key."),
         _s("Anahtarımı kaybettim veya süresi doldu",
-           "Paylaşım sahibinden yeni anahtar iste ve Ayarlar'da eskisinin yerine yapıştır. Anahtarını başkasına verme.",
+           "Paylaşım sahibinden yeni anahtar iste ve ana sayfada Bağlantı adresi'nin yanındaki Değiştir'e basıp yapıştır. Anahtarını başkasına verme.",
            "I lost my key or it expired",
-           "Ask the owner for a new key and paste it in Settings. Do not give your key to anyone else."),
+           "Ask the owner for a new key then press Change next to Connection address on the main page and paste it. Do not give your key to anyone else."),
         _s('"Anahtar iki yerde kullanıldı" diyor',
            'Bir anahtar aynı anda tek bilgisayar içindir. Başka bilgisayarda açık kaldıysa orayı kapat ve paylaşım sahibine yaz. Sen değilsen anahtarın başkasının eline geçmiş olabilir: hemen yeni anahtar iste.',
            'It says the key was used in two places',
