@@ -61,7 +61,7 @@ for ad, disi in TCL.items():
         if y.endswith(".enc") and not KODLAMA.match(os.path.basename(y)):
             continue
         dosyalar["python/" + os.path.relpath(y, PY).replace("\\", "/")] = y
-for ad in ("ardy_istemci.py", "guncelleme.py", "metinler.py", "kilavuz.py", "cizim.py", "logo-32.png", "logo-64.png", "logo-256.png"):
+for ad in ("ardy_istemci.py", "guncelleme.py", "metinler.py", "kilavuz.py", "cizim.py", "tepsi.py", "logo-32.png", "logo-64.png", "logo-256.png"):
     dosyalar[ad] = os.path.join(BURASI, ad)
 dosyalar["kok-sertifikalar.pem"] = os.path.join(PY, "Lib", "site-packages", "pip", "_vendor", "certifi", "cacert.pem")
 for ad in ("BENI-OKU.txt", "README.txt"):

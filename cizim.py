@@ -9,6 +9,11 @@ def _rgb(renk):
     return tuple(int(renk[i:i + 2], 16) for i in (1, 3, 5))
 
 
+def _bgr(renk):
+    r, g, b = _rgb(renk)
+    return b << 16 | g << 8 | r
+
+
 def karistir(a, b, oran):
     """a renginin üstüne b'yi verilen oranda (0-1) sürer."""
     return "#" + "".join(f"{round(x + (y - x) * oran):02x}" for x, y in zip(_rgb(a), _rgb(b)))
@@ -65,6 +70,20 @@ class Cizer:
                     ham += _nokta((z, 1), (h, max(0, min(1, m - u))), (d, max(0, min(1, m * .4 - u + .5))))
             return boy, boy, ham
         return self._resim((boy, renk, zemin), uret)
+
+
+    def cubuk(self, en, boy, oran, dolgu, iz, zemin):
+        """Pil göstergesi gibi: soldan oran (0-1) kadarı dolu, uçları yuvarlak."""
+        dolu = max(boy, round(en * oran)) if oran > 0 else 0
+
+        def uret():
+            z, d, i, m = _rgb(zemin), _rgb(dolgu), _rgb(iz), boy / 2
+
+            def ort(x, y, son):
+                u = math.hypot(x + .5 - min(max(x + .5, m), son - m), y + .5 - m)
+                return max(0, min(1, m - u + .5))
+            return en, boy, b"".join(_nokta((z, 1), (i, ort(x, y, en)), (d, ort(x, y, dolu) if dolu else 0)) for y in range(boy) for x in range(en))
+        return self._resim((en, boy, dolu, dolgu, iz, zemin), uret)
 
 
 class Kutu(tk.Frame):
@@ -174,15 +193,15 @@ class Kaydirma(tk.Frame):
         self._hedef.yview_moveto(y / self.winfo_height())
 
 
-def baslik_cubugu(kok, renk):
+def baslik_cubugu(kok, renk, yazi, koyu):
     """Windows 11'de başlık çubuğu pencereyle aynı renk olur; eski Windows'ta etkisizdir."""
     import ctypes
     try:
         kok.update_idletasks()
-        r, g, b = _rgb(renk)
-        deger = ctypes.c_int(b << 16 | g << 8 | r)
         u = ctypes.WinDLL("user32")
         u.GetAncestor.restype, u.GetAncestor.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_uint]
-        ctypes.WinDLL("dwmapi").DwmSetWindowAttribute(ctypes.c_void_p(u.GetAncestor(kok.winfo_id(), 2)), 35, ctypes.byref(deger), 4)
+        pencere, dwm = ctypes.c_void_p(u.GetAncestor(kok.winfo_id(), 2)), ctypes.WinDLL("dwmapi")
+        for ozellik, deger in ((20, int(koyu)), (35, _bgr(renk)), (36, _bgr(yazi))):  # koyu düğmeler, zemin, yazı
+            dwm.DwmSetWindowAttribute(pencere, ozellik, ctypes.byref(ctypes.c_int(deger)), 4)
     except OSError:
         pass

@@ -84,8 +84,8 @@ static class Program
                 }
                 Thread.Sleep(200);
             }
-            if (!Sor(T("BetterTogether açık. Önce penceresini kapat, sonra Yeniden Dene'ye bas.",
-                       "BetterTogether is open. Close its window, then press Retry."), MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning))
+            if (!Sor(T("BetterTogether açık. Önce kapat, sonra Yeniden Dene'ye bas. Penceresi yoksa saatin yanındaki simgeye sağ tıklayıp Çık'ı seç.",
+                       "BetterTogether is open. Close it, then press Retry. If it has no window, right-click its icon near the clock and choose Exit."), MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning))
                 return false;
         }
     }

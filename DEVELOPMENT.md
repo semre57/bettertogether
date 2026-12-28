@@ -2,7 +2,7 @@
 
 The client is plain Python 3.12 (standard library only, Windows only). Comments are in Turkish; all user texts are in Turkish and English in `metinler.py`.
 
-- `ardy_istemci.py`: local server for N8RO, connection to the shared computer, window. `cizim.py`: rounded buttons, cards and fields.
+- `ardy_istemci.py`: local server for N8RO, connection to the shared computer, window. `cizim.py`: rounded buttons, cards and fields. `tepsi.py`: icon near the clock and notifications.
 - `guncelleme.py`: signed updates. `metinler.py`: texts. `kilavuz.py`: the instructions for Claude; `CLAUDE-GUIDE.md` is generated from it.
 - `paketle_zip.py`: builds `dagitim/BetterTogether.zip` from the locally installed, signed Python 3.12 and these files.
 - `yayinla.py`: builds the zip and the signed update package. It also refreshes the FAQ in `README.md` from `metinler.py`. It uploads nothing.

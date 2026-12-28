@@ -45,8 +45,8 @@ From the person who shares their card. This is not a public service: downloading
 1. Close N8RO if it is open.<br>
 2. Press Join the queue in this program.<br>
 3. When it says Ready, open N8RO.<br>
-4. Use the ARDY panel in 3D Viewer. Keep this window open.<br>
-5. Close this window when you are done to free your seat.
+4. Use the ARDY panel in 3D Viewer. Keep this program open; if you close the window, it keeps running near the clock.<br>
+5. Press Leave when you are done to free your seat.
 
 </details>
 
@@ -90,7 +90,7 @@ Do not turn your antivirus off. Try the .zip instead of the .exe; the programs i
 
 <details><summary>It says "Port 9560 is in use"</summary>
 
-BetterTogether may already be open; check the taskbar. Otherwise N8RO has started its own ARDY: close N8RO completely, open BetterTogether first, then N8RO. If that does not help, restart the computer.
+BetterTogether may already be open; check the taskbar and the icons near the clock. Otherwise N8RO has started its own ARDY: close N8RO completely, open BetterTogether first, then N8RO. If that does not help, restart the computer.
 
 </details>
 
@@ -284,8 +284,8 @@ Kartını paylaşan kişiden. Bu herkese açık bir hizmet değildir: programı 
 1. N8RO açıksa kapat.<br>
 2. Bu programda Sıraya gir'e bas.<br>
 3. Hazır yazınca N8RO'yu aç.<br>
-4. 3D Viewer'daki ARDY panelini kullan. Bu pencereyi açık bırak.<br>
-5. İşin bitince bu pencereyi kapat, yerin boşalır.
+4. 3D Viewer'daki ARDY panelini kullan. Bu program açık kalsın; pencereyi kapatırsan saatin yanında çalışır.<br>
+5. İşin bitince Ayrıl'a bas, yerin boşalır.
 
 </details>
 
@@ -329,7 +329,7 @@ Virüs programını kapatma. .exe yerine .zip'i dene; onun içindeki programlar 
 
 <details><summary>"9560 numaralı port dolu" diyor</summary>
 
-BetterTogether zaten açık olabilir; görev çubuğuna bak. Değilse N8RO kendi ARDY'sini başlatmıştır: N8RO'yu tamamen kapat, önce BetterTogether'ı, sonra N8RO'yu aç. Düzelmezse bilgisayarı yeniden başlat.
+BetterTogether zaten açık olabilir; görev çubuğuna ve saatin yanına bak. Değilse N8RO kendi ARDY'sini başlatmıştır: N8RO'yu tamamen kapat, önce BetterTogether'ı, sonra N8RO'yu aç. Düzelmezse bilgisayarı yeniden başlat.
 
 </details>
 

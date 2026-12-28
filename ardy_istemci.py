@@ -2,6 +2,7 @@
 kişinin anahtarıyla paylaşılan ekran kartına iletir. Yalnızca bu bilgisayardan erişilir.
 """
 import base64
+import collections
 import ctypes
 import gzip
 import http.client
@@ -15,6 +16,7 @@ import ssl
 import sys
 import threading
 import time
+import winreg
 import zlib
 from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -28,8 +30,9 @@ import guncelleme  # noqa: E402
 from kilavuz import kilavuz  # noqa: E402
 from metinler import HATALAR, bolumler, dil, dil_sec, sorular, t, windows_dili  # noqa: E402
 
-SURUM = "1.2.2"
+SURUM = "1.3.0"
 PORT = 9560
+TEPSI = f"BetterTogetherTepsi{PORT}"
 KOKLER = os.path.join(BURASI, "kok-sertifikalar.pem")
 BAGLANMA_SURESI, DENEME = 3, 4
 GUNCELLEME_ARASI = 6 * 3600
@@ -101,6 +104,13 @@ def guvenli_baglam():
 class Ayarlar:
     def __init__(self, klasor):
         self.yol, self._dil_yolu = os.path.join(klasor, "ayarlar.json"), os.path.join(klasor, "dil.txt")
+        self._tema_yolu, self.tema = os.path.join(klasor, "tema.txt"), ""  # "koyu", "acik" veya "": Windows'a uyar
+        try:
+            with open(self._tema_yolu, encoding="ascii") as f:
+                tema = f.read(4)
+            self.tema = tema if tema in ("koyu", "acik") else ""
+        except (OSError, ValueError):
+            pass
         try:
             with open(self._dil_yolu, encoding="ascii") as f:
                 dil_sec(f.read(2))
@@ -126,6 +136,20 @@ class Ayarlar:
                 f.write(dil())
         except OSError:
             pass  # dil bu açılışta yine değişti, yalnızca hatırlanmaz
+
+    def koyu(self):
+        return self.tema == "koyu" or not self.tema and windows_koyu()
+
+    def tema_degistir(self):
+        """Seçilen, Windows'unkiyle aynıysa kayıt tutulmaz; pencere yine Windows'a uyar."""
+        yeni = not self.koyu()
+        self.tema = "" if yeni == windows_koyu() else "koyu" if yeni else "acik"
+        try:
+            os.makedirs(os.path.dirname(self.yol), exist_ok=True)
+            with open(self._tema_yolu, "w", encoding="ascii") as f:
+                f.write(self.tema)
+        except OSError:
+            pass  # bu açılışta yine değişti, yalnızca hatırlanmaz
 
     def kaydet(self, adres, anahtar):
         adres, anahtar = adres.strip(), anahtar.strip()
@@ -287,6 +311,8 @@ class Istemci:
         self.durum = {"durum": "baslangic"}
         self.kart = None             # paylaşılan ekran kartının adı
         self.son_n8ro = self.gecikme = None
+        self.gecikmeler = collections.deque(maxlen=24)  # son hareketler, ms
+        self.gunluk_toplam = None    # bugünkü sürenin tamamı, saniye; eski geçit göndermez
         self.gunluk_kalan = ""       # bugün kalan saniye, None sınırsız, "" bilinmiyor
         self.sunucu = None
         self.paket, self.guncelleme_notu = None, ""  # bekleyen yeni sürüm ve son güncelleme mesajının kodu
@@ -302,6 +328,7 @@ class Istemci:
                 cevap = self.hareket.cagir(yontem, yol, govde, kaynak)
         if yol == "/session/step" and cevap[0] == 200:
             self.gecikme = round((time.monotonic() - bas) * 1000)
+            self.gecikmeler.append(self.gecikme)
         return cevap
 
     def _kart_oku(self):
@@ -339,7 +366,7 @@ class Istemci:
         if durum == 200:
             if type(veri.get("durum")) is not str:
                 raise ValueError("durum")
-            self.gunluk_kalan = veri.get("gunluk_kalan", "")
+            self.gunluk_kalan, self.gunluk_toplam = veri.get("gunluk_kalan", ""), veri.get("gunluk_sinir")
         self.durum = veri if durum == 200 else {"durum": "hata", "kod": veri["detail"]["code"]}
         return self.durum
 
@@ -536,18 +563,46 @@ def durum_yazisi(d):
     return t("d_yeni"), t("a_yeni"), t("b_hata"), "kirmizi"
 
 
-RENK = {"zemin": "#f1f5f2", "kart": "#ffffff", "yazi": "#14211d", "soluk": "#566660", "cizgi": "#dde5e0", "alan": "#8a9b94",
+# Renkler tema değişince yerinde yenilenir; kod her yerde RENK, DURUM ve TUR'a bakar.
+ACIK = {"zemin": "#f1f5f2", "kart": "#ffffff", "yazi": "#14211d", "soluk": "#566660", "cizgi": "#dde5e0", "alan": "#8a9b94",
         "ana": "#0b6b57", "ust": "#0b4a3d", "ust_yazi": "#ffffff", "ust_soluk": "#cde3db",
-        "yesil": "#0b6b57", "kirmizi": "#b3261e", "sari": "#8f5600"}
-# Üst paneldeki durum işareti; koyu zeminde okunur.
+        "yesil": "#0b6b57", "kirmizi": "#b3261e", "sari": "#8f5600", "rozet": "#dcf3ea", "iz": "#dfe8e3", "cubuk": "#c3d0c9",
+        "hata": "#fdeceb", "hata_cizgi": "#f3c9c5", "yeni": "#fff6e2", "yeni_cizgi": "#f0dcae"}
+KOYU = {"zemin": "#0f1614", "kart": "#19221f", "yazi": "#e7efeb", "soluk": "#a3b3ac", "cizgi": "#2b3733", "alan": "#6f827a",
+        "ana": "#5cd6b4", "ust": "#0f4237", "ust_yazi": "#ffffff", "ust_soluk": "#cde3db",
+        "yesil": "#5cd6b4", "kirmizi": "#ff9c8f", "sari": "#ffbe5c", "rozet": "#17453a", "iz": "#2f3d38", "cubuk": "#3b4a45",
+        "hata": "#351b19", "hata_cizgi": "#5e2d29", "yeni": "#2e2614", "yeni_cizgi": "#57471f"}
+# Üst paneldeki durum işareti; iki temada da koyu zemindedir.
 DURUM = {"gri": "#a9c4bb", "yesil": "#5cd6b4", "sari": "#ffbe5c", "kirmizi": "#ff8f80"}
 # (dolgu, üstüne gelince, yazı, çizgi, kapalı dolgu, kapalı yazı)
-TUR = {"ana": ("#0b6b57", "#095847", "#ffffff", None, "#dbe5e0", "#66766f"),
-       "ikincil": ("#ffffff", "#e6eee9", "#14211d", "#d3ddd7", "#eef2ef", "#66766f"),
-       "sade": ("#f1f5f2", "#e2ebe6", "#0b6b57", None, "#f1f5f2", "#66766f"),
-       "kart_sade": ("#ffffff", "#e9f1ed", "#0b6b57", None, "#ffffff", "#66766f"),
-       "ust_ana": ("#5cd6b4", "#86e4ca", "#06372c", None, "#2c6557", "#b9d3ca"),
-       "ust_ikincil": ("#21594c", "#2f6a5c", "#ffffff", "#4b8374", "#21594c", "#b9d3ca")}
+TUR_UST = {"ust_ana": ("#5cd6b4", "#86e4ca", "#06372c", None, "#2c6557", "#b9d3ca"),
+           "ust_ikincil": ("#21594c", "#2f6a5c", "#ffffff", "#4b8374", "#21594c", "#b9d3ca")}
+TUR_ACIK = {"ana": ("#0b6b57", "#095847", "#ffffff", None, "#dbe5e0", "#66766f"),
+            "ikincil": ("#ffffff", "#e6eee9", "#14211d", "#d3ddd7", "#eef2ef", "#66766f"),
+            "sade": ("#f1f5f2", "#e2ebe6", "#0b6b57", None, "#f1f5f2", "#66766f"),
+            "kart_sade": ("#ffffff", "#e9f1ed", "#0b6b57", None, "#ffffff", "#66766f")}
+TUR_KOYU = {"ana": ("#5cd6b4", "#86e4ca", "#06372c", None, "#26332f", "#8b9b94"),
+            "ikincil": ("#1f2a26", "#2a3833", "#e7efeb", "#36443f", "#19221f", "#8b9b94"),
+            "sade": ("#0f1614", "#1f2a26", "#5cd6b4", None, "#0f1614", "#8b9b94"),
+            "kart_sade": ("#19221f", "#26332f", "#5cd6b4", None, "#19221f", "#8b9b94")}
+RENK, TUR = dict(ACIK), {**TUR_ACIK, **TUR_UST}
+
+
+def renkleri_sec(koyu):
+    RENK.update(KOYU if koyu else ACIK)
+    TUR.update(TUR_KOYU if koyu else TUR_ACIK)
+
+
+def windows_koyu():
+    """Windows'ta uygulamalar için koyu tema seçiliyse True."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
+    except OSError:
+        return False
+
+
+ERISIM_BITTI = ("gunluk_sinir", "saat_disi", "kesildi", "engellendi", "durduruldu", "paylasim_kapali", "anahtar_gecersiz")
 
 
 class Pencere:
@@ -556,6 +611,7 @@ class Pencere:
     def __init__(self, istemci):
         import tkinter as tk
         import cizim
+        import tepsi
         try:
             ctypes.WinDLL("shcore").SetProcessDpiAwareness(1)  # yazılar bulanık görünmesin
         except (OSError, AttributeError):
@@ -578,18 +634,35 @@ class Pencere:
                 pass  # simge olmadan da çalışır
         if self._logo:
             k.iconphoto(True, *(self._logo[b] for b in sorted(self._logo, reverse=True)))
-        k.configure(bg=RENK["zemin"])
         k.resizable(False, False)
         k.protocol("WM_DELETE_WINDOW", self._kapat)
         k.bind("<Escape>", lambda _: self._vazgec())
         k.bind("<F1>", lambda _: self.sayfa_ac("yardim"))
         self.sayfa, self._acik_soru, self._sonuc = "ana", None, None
         self._duzenle, self._yazilan, self.adres = False, None, None
-        self.sayfa_ac("ana")
-        cizim.baslik_cubugu(k, RENK["zemin"])
+        self._onceki, self._ayriliyor, self._uyarildi, self._gizlendi = None, False, set(), False
+        try:
+            with open(os.path.join(BURASI, "logo-32.png"), "rb") as f:
+                png = f.read()
+        except OSError:
+            png = b""
+        self._tepsi = tepsi.Tepsi(TEPSI, png, t("pencere"), lambda: (t("tp_ac"), t("tp_cik")))
+        k.bind("<Destroy>", lambda o: self._tepsi.kapat() if o.widget is k else None)
+        self._tema_uygula()
         threading.Thread(target=istemci.yokla, daemon=True).start()
         threading.Thread(target=istemci.guncelleme_bekcisi, daemon=True).start()
         self._yenile()
+
+    def _tema_uygula(self):
+        self._koyu = self.i.ayarlar.koyu()
+        renkleri_sec(self._koyu)
+        self.kok.configure(bg=RENK["zemin"])
+        self.sayfa_ac(self.sayfa)
+        self.cizim.baslik_cubugu(self.kok, RENK["zemin"], RENK["yazi"], self._koyu)
+
+    def _tema_degistir(self):
+        self.i.ayarlar.tema_degistir()
+        self._tema_uygula()
 
     # --- küçük parçalar ---
     def _px(self, n):
@@ -602,8 +675,8 @@ class Pencere:
     def _dugme(self, ust, metin, islev, tur="ikincil", **k):
         return self.cizim.Dugme(ust, self._cizer, metin, islev, TUR[tur], kalin=tur in ("ana", "ust_ana"), **k)
 
-    def _kutu(self, dolgu=RENK["kart"], cizgi=RENK["cizgi"], **k):
-        c = self.cizim.Kutu(self.govde, self._cizer, dolgu, cizgi, **k)
+    def _kutu(self, dolgu="kart", cizgi="cizgi", **k):
+        c = self.cizim.Kutu(self.govde, self._cizer, RENK[dolgu], RENK[cizgi], **k)
         c.pack(fill="x", pady=(0, self._px(12)))
         return c.ic
 
@@ -633,6 +706,9 @@ class Pencere:
         self._yazi(ust, t({"ana": "pencere", "yardim": "sorular", "deneme": "dene", "claude": "claude"}[ad]), 14, True, en=300).pack(side="left")
         diger = "en" if dil() == "tr" else "tr"
         self._dugme(ust, "English" if diger == "en" else "Türkçe", lambda: self.dil_degistir(diger), "sade").pack(side="right")
+        tema = self._dugme(ust, "☀" if self._koyu else "☾", self._tema_degistir, "sade", en=38)
+        tema.configure(font=("Segoe UI Symbol", 13))
+        tema.pack(side="right")
         self.govde = self._satir(dis)
         getattr(self, "_sayfa_" + ad)()
         self._guncelle()
@@ -655,10 +731,10 @@ class Pencere:
         self._cizilen_g = self._guncelleme_hali()
         if self._kuruluyor or self.i.guncelleme_notu in GUNCELLEME_HATASI:
             hata = not self._kuruluyor
-            c = self._kutu("#fdeceb", "#f3c9c5") if hata else self._kutu()
+            c = self._kutu("hata", "hata_cizgi") if hata else self._kutu()
             self._yazi(c, t(self.i.guncelleme_notu if hata else "g_kuruluyor"), renk="kirmizi" if hata else "yazi").pack(fill="x")
         elif self.i.paket:
-            c = self._kutu("#fff6e2", "#f0dcae", ic_bosluk=(18, 12))
+            c = self._kutu("yeni", "yeni_cizgi", ic_bosluk=(18, 12))
             self._dugme(c, t("g_kur"), self._guncelleme_kur, "ana", en=100).pack(side="right")
             self._yazi(c, t("g_var", surum=self.i.paket["surum"]), kalin=True, en=290).pack(fill="x")
             self._yazi(c, self.i.paket["not"][dil()], 9, renk="soluk", en=290).pack(fill="x")
@@ -678,7 +754,7 @@ class Pencere:
     def _sayfa_ana(self):
         self._guncelleme_kutusu()
         kayitli = bool(self.i.ayarlar.anahtar)
-        c = self._kutu(RENK["ust"], RENK["ust"], ic_bosluk=(18, 18))
+        c = self._kutu("ust", "ust", ic_bosluk=(18, 18))
         satir = self._satir(c)
         self.nokta = self.tk.Label(satir, bg=c["bg"], bd=0)
         self.nokta.pack(side="left", padx=(0, self._px(12)))
@@ -720,6 +796,33 @@ class Pencere:
             self._yazi(h, t(ad), 9, renk="soluk", en=196).pack(fill="x")
             self.bilgi[ad] = self._yazi(h, kalin=True, en=196)
             self.bilgi[ad].pack(fill="x")
+            if ad == "gecikme":
+                self.grafik = self.tk.Canvas(h, width=self._px(189), height=self._px(18), bg=b["bg"], bd=0, highlightthickness=0)
+                self.grafik.pack(anchor="w", pady=(self._px(4), 0))
+                self._cizilen_grafik = None
+        self.cubuk = self.tk.Label(h, bg=b["bg"], bd=0, image=self._sure_cubugu())  # "bugun"un altında
+        self.cubuk.pack(anchor="w", pady=(self._px(6), 0))
+
+    def _sure_cubugu(self):
+        """Sınır yoksa veya bilinmiyorsa çubuk zeminle aynı renktedir; pencerenin boyu değişmesin diye yeri durur."""
+        k, n, kart = self.i.gunluk_kalan, self.i.gunluk_toplam, RENK["kart"]
+        var = type(k) is int and type(n) is int and n > 0
+        oran = round(max(0, min(1, k / n)), 2) if var else 0
+        renk = RENK["kirmizi" if var and k <= 60 else "sari" if var and k <= 300 else "yesil"]
+        return self._cizer.cubuk(self._px(186), self._px(6), oran, renk, RENK["iz"] if var else kart, kart)
+
+    def _gecikme_grafigi(self):
+        """Son hareketler soldan sağa; uzun çubuk yavaş demektir. Bir istek 2 saniyelik harekettir, 2 saniyeyi aşarsa hareket takılır."""
+        g = tuple(self.i.gecikmeler)
+        if g == self._cizilen_grafik:
+            return
+        self._cizilen_grafik = g
+        c, boy = self.grafik, self._px(18)
+        c.delete("all")
+        for n, ms in enumerate(g):
+            x, h = self._px(8 * n), round(boy * min(1, max(ms, 10) / 1000) ** .5)  # karekök: tek yavaş hareket ötekileri ezmesin
+            c.create_rectangle(x, boy - h, x + self._px(5), boy, width=0,
+                               fill=RENK["kirmizi" if ms > 2000 else "sari" if ms > 1000 else "yesil"])
 
     def _baglanti_satiri(self):
         c = self._kutu(ic_bosluk=(18, 10))
@@ -780,7 +883,7 @@ class Pencere:
         c = self._kutu(ic_bosluk=(6, 10))
         self.metin = m = self.tk.Text(c, width=10, height=25, wrap="word", relief="flat", bd=0, bg=RENK["kart"], fg=RENK["yazi"],
                                       font=(self.cizim.YAZI, 10), padx=self._px(12), pady=0, cursor="arrow", highlightthickness=0)
-        cubuk = self.cizim.Kaydirma(c, self._cizer, m, "#c3d0c9", "#8a9b94")
+        cubuk = self.cizim.Kaydirma(c, self._cizer, m, RENK["cubuk"], RENK["alan"])
         cubuk.pack(side="right", fill="y")
         m.configure(yscrollcommand=cubuk.set)
         m.pack(side="left", fill="both", expand=True)
@@ -841,7 +944,7 @@ class Pencere:
         for n, adim in enumerate(t("c_adimlar").split("\n"), 1):
             s = self._satir(c, pady=self._px(3))
             boy = self._px(26)
-            self.tk.Label(s, text=str(n), image=self._cizer.kutu(boy, boy, boy // 2, "#dcf3ea", c["bg"]), compound="center", bd=0, bg=c["bg"],
+            self.tk.Label(s, text=str(n), image=self._cizer.kutu(boy, boy, boy // 2, RENK["rozet"], c["bg"]), compound="center", bd=0, bg=c["bg"],
                           fg=RENK["ana"], font=(self.cizim.KALIN, 10)).pack(side="left", padx=(0, self._px(10)))
             self._yazi(s, adim, en=370).pack(side="left")
         self.kopya = self._dugme(c, t("c_kopyala"), lambda: self._panoya(kilavuz(dil())), "ana", en=408, boy=42)
@@ -876,6 +979,7 @@ class Pencere:
 
     def _bas(self):
         d = self.i.durum.get("durum")
+        self._ayriliyor = d in ("bekliyor", "koltukta")  # kendi ayrılana "yerin gitti" denmez
         self._arkada({"disarida": self.i.katil, "sira_sende": self.i.katil, "bekliyor": self.i.ayril,
                       "koltukta": self.i.ayril}.get(d, self.i.hemen_yokla))
 
@@ -915,6 +1019,10 @@ class Pencere:
             self._yaz(self.bilgi["n8ro"], self.i.n8ro_yazisi())
             self._yaz(self.bilgi["bugun"], t("bugun_sinirsiz") if k is None else t("bugun_kalan", n=-(-k // 60)) if type(k) is int
                       else t("bugun_yok"), "sari" if type(k) is int and k <= 300 else "yazi")
+            self._gecikme_grafigi()
+            resim = self._sure_cubugu()
+            if self.cubuk["image"] != str(resim):
+                self.cubuk["image"] = resim
             self._yaz(self.bilgi["gecikme"], f"{self.i.gecikme} ms" if self.i.gecikme else t("gecikme_yok"))
         elif self.sayfa == "deneme" and self._cizilen is not self._sonuc:
             self._cizilen = self._sonuc
@@ -940,7 +1048,15 @@ class Pencere:
     def _yenile(self):
         if self._bitti:  # yeni sürüm açıldı
             return self.kok.destroy()
+        if self.i.ayarlar.koyu() != self._koyu:  # Windows'un teması değişti
+            self._tema_uygula()
         self._guncelle()
+        self._bildir()
+        while self._tepsi.olaylar:
+            if self._tepsi.olaylar.popleft() == "ac":
+                self._goster_pencere()
+            elif not self._kuruluyor:
+                return self._cik()
         if self.i.durum.get("durum") == "sira_sende":
             if not self._cagrildi:
                 self._cagrildi = True
@@ -953,9 +1069,48 @@ class Pencere:
             self.kok.attributes("-topmost", False)
         self.kok.after(300, self._yenile)
 
+    def _bildir(self):
+        """Durum değişince Windows bildirimi; pencereye bakan kişiye gösterilmez."""
+        v = self.i.durum
+        d, kod, kalan, gunluk = v.get("durum"), v.get("kod"), v.get("kalan_saniye"), self.i.gunluk_kalan
+        self._tepsi.ipucu(f"{t('pencere')}: {self.baslik['text']}" if self.sayfa == "ana" else t("pencere"))
+        if d == "hata" and kod not in ERISIM_BITTI:
+            return  # internetin bir anlık kopması bildirilmez
+        once, self._onceki = self._onceki, d
+        mesaj = None
+        if d == "sira_sende" and once != d:
+            mesaj = "tp_sira", durum_yazisi(v)[1]
+        elif once in ("koltukta", "bekliyor", "sira_sende") and d in ("disarida", "hata") and not self._ayriliyor:
+            mesaj = "tp_bitti", hata_metni(kod) if d == "hata" else t("tp_bitti_a")
+        elif d == "koltukta":
+            for ad, sn in (("gunluk", gunluk), ("kalan", kalan)):
+                if type(sn) is not int or sn > 300:
+                    self._uyarildi.discard(ad)
+                elif ad not in self._uyarildi:
+                    self._uyarildi.add(ad)
+                    mesaj = "tp_az", t("tp_az_" + ad, n=max(1, -(-sn // 60)))
+        if d not in ("koltukta", "bekliyor"):
+            self._ayriliyor = False
+        if mesaj and self.kok.focus_displayof() is None:
+            self._tepsi.bildir(f"{t('pencere')}: {t(mesaj[0])}", mesaj[1])
+
+    def _goster_pencere(self):
+        self.kok.deiconify()
+        self.kok.lift()
+        self.kok.focus_force()
+
     def _kapat(self):
+        """Sıradayken veya bağlıyken pencere kapanınca program saatin yanında sürer; yer kaybedilmez."""
         if self._kuruluyor:
             return  # dosyalar değişirken kapanmasın
+        if not self._tepsi.var or self.i.durum.get("durum") not in ("bekliyor", "sira_sende", "koltukta"):
+            return self._cik()
+        self.kok.withdraw()
+        if not self._gizlendi:
+            self._gizlendi = True
+            self._tepsi.bildir(f"{t('pencere')}: {t('tp_acik')}", t("tp_acik_a"))
+
+    def _cik(self):
         self.kok.withdraw()
         t_ = threading.Thread(target=self.i.kapat, daemon=True)
         t_.start()
@@ -972,6 +1127,9 @@ def main():
     except OSError:
         if isaret:
             sys.exit(1)
+        import tepsi
+        if tepsi.onceki_ac(TEPSI):
+            return  # zaten açık olan öne geldi
         import tkinter
         from tkinter import messagebox
         tkinter.Tk().withdraw()
