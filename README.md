@@ -108,7 +108,7 @@ If you used the .exe: Windows Settings &gt; Apps &gt; BetterTogether &gt; Uninst
 
 <details><summary>Can I use it with Claude?</summary>
 
-Yes. The Use with Claude button on the main page copies ready-made instructions; paste them into Claude Code running on this computer. Do not give Claude your key, it is not needed. Motion that Claude requests also uses your daily time and comes back as data; it does not move the character in N8RO. You can have one motion session at a time: if Claude starts a new one, the motion in N8RO stops.
+Yes. The Use with Claude button on the main page copies ready-made instructions; paste them into Claude Code running on this computer. Do not give Claude your key, it is not needed. Motion that Claude requests also uses your daily time and comes back as data; it does not move the character in N8RO. You can use both at the same time: Claude's motion does not stop the one in N8RO.
 
 </details>
 
@@ -177,7 +177,7 @@ It cannot walk to a place that is too far (more than 1 km) or closed off by obst
 
 <details><summary>ARDY suddenly stopped</summary>
 
-Look at the main page. Your time for today may be over, your seat may have passed to the next person, or the connection may have dropped; the reason is shown there. If it says ARDY restarted, start the motion again in N8RO.
+Look at the main page. Your time for today may be over, your seat may have passed to the next person, or the connection may have dropped; the reason is shown there. If no reason is shown, start the motion again in N8RO.
 
 </details>
 
@@ -347,7 +347,7 @@ Yeni sürüm çıkınca ana sayfada haber verir. Güncelle'ye basarsın, program
 
 <details><summary>Claude ile kullanabilir miyim?</summary>
 
-Evet. Ana sayfadaki Claude ile kullan düğmesi hazır bir talimat kopyalar; bunu bu bilgisayarda çalışan Claude Code'a yapıştır. Anahtarını Claude'a verme, gerekmez. Claude'un istediği hareketler de günlük sürenden düşer ve veri olarak gelir, N8RO'daki karakteri oynatmaz. Aynı anda tek hareket oturumun olabilir: Claude yeni oturum açarsa N8RO'daki hareket durur.
+Evet. Ana sayfadaki Claude ile kullan düğmesi hazır bir talimat kopyalar; bunu bu bilgisayarda çalışan Claude Code'a yapıştır. Anahtarını Claude'a verme, gerekmez. Claude'un istediği hareketler de günlük sürenden düşer ve veri olarak gelir, N8RO'daki karakteri oynatmaz. İkisini birlikte kullanabilirsin: Claude'un hareketi N8RO'dakini durdurmaz.
 
 </details>
 
@@ -416,7 +416,7 @@ N8RO'yu tamamen kapat, bu program açıkken yeniden aç, sonra ARDY panelini aç
 
 <details><summary>ARDY birden durdu</summary>
 
-Ana sayfaya bak. Günlük süren dolmuş, yerin sıradakine geçmiş veya bağlantın kopmuş olabilir; orada nedeni yazar. "ARDY yeniden başladı" yazıyorsa N8RO'da hareketi yeniden başlat.
+Ana sayfaya bak. Günlük süren dolmuş, yerin sıradakine geçmiş veya bağlantın kopmuş olabilir; orada nedeni yazar. Nedeni yazmıyorsa N8RO'da hareketi yeniden başlat.
 
 </details>
 

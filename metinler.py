@@ -57,7 +57,7 @@ HATALAR = {
     "cok_hizli": ("Çok fazla istek gönderildi. Birkaç saniye bekle.", "Too many requests. Wait a few seconds."),
     "istek_suruyor": ("Önceki istek henüz bitmedi.", "The previous request has not finished yet."),
     "motor_hazir_degil": ("ARDY hazırlanıyor, birkaç saniye bekle.", "ARDY is starting. Wait a few seconds."),
-    "oturum_yok": ("ARDY yeniden başladı; hareketi yeniden başlat.", "ARDY restarted. Start the motion again."),
+    "oturum_yok": ("Bu hareket kapanmış; yeniden başlat.", "This motion has ended. Start it again."),
     "gecersiz_istek": ("ARDY bu isteği kabul etmedi.", "ARDY did not accept this request."),
     "ardy_reddetti": ("ARDY bu isteği kabul etmedi.", "ARDY did not accept this request."),
     "ic_hata": ("Paylaşılan bilgisayarda bir hata oldu. Yeniden dene.", "Something failed on the shared computer. Try again."),
@@ -226,12 +226,12 @@ BOLUMLER = [
         _s('Claude ile kullanabilir miyim?',
            "Evet. Ana sayfadaki Claude ile kullan düğmesi hazır bir talimat kopyalar; bunu bu bilgisayarda çalışan Claude Code'a yapıştır. "
            "Anahtarını Claude'a verme, gerekmez. Claude'un istediği hareketler de günlük sürenden düşer ve veri olarak gelir, N8RO'daki "
-           "karakteri oynatmaz. Aynı anda tek hareket oturumun olabilir: Claude yeni oturum açarsa N8RO'daki hareket durur.",
+           "karakteri oynatmaz. İkisini birlikte kullanabilirsin: Claude'un hareketi N8RO'dakini durdurmaz.",
            'Can I use it with Claude?',
            "Yes. The Use with Claude button on the main page copies ready-made instructions; paste them into Claude Code running on this "
            "computer. Do not give Claude your key, it is not needed. Motion that Claude requests also uses your daily time and comes back "
-           "as data; it does not move the character in N8RO. You can have one motion session at a time: if Claude starts a new one, the "
-           "motion in N8RO stops."),
+           "as data; it does not move the character in N8RO. You can use both at the same time: Claude's motion does not stop "
+           "the one in N8RO."),
     ]),
     (('Bağlantı sorunları', 'Connection problems'), [
         _s('Bağlanamıyorum, nereden başlamalıyım?',
@@ -279,9 +279,9 @@ BOLUMLER = [
            'ARDY does not go where I click',
            'It cannot walk to a place that is too far (more than 1 km) or closed off by obstacles. Click closer, and split long walks into parts.'),
         _s('ARDY birden durdu',
-           'Ana sayfaya bak. Günlük süren dolmuş, yerin sıradakine geçmiş veya bağlantın kopmuş olabilir; orada nedeni yazar. "ARDY yeniden başladı" yazıyorsa N8RO\'da hareketi yeniden başlat.',
+           'Ana sayfaya bak. Günlük süren dolmuş, yerin sıradakine geçmiş veya bağlantın kopmuş olabilir; orada nedeni yazar. Nedeni yazmıyorsa N8RO\'da hareketi yeniden başlat.',
            'ARDY suddenly stopped',
-           'Look at the main page. Your time for today may be over, your seat may have passed to the next person, or the connection may have dropped; the reason is shown there. If it says ARDY restarted, start the motion again in N8RO.'),
+           'Look at the main page. Your time for today may be over, your seat may have passed to the next person, or the connection may have dropped; the reason is shown there. If no reason is shown, start the motion again in N8RO.'),
         _s("Hareket geç geliyor veya takılıyor",
            "Ana sayfadaki Hareket gecikmesi satırına bak. Yarım saniye civarı normaldir. Hep 1 saniyenin üstündeyse kablolu "
            "internet dene, indirmeleri durdur. Yine düzelmezse Bağlantıyı dene sonucunu paylaşım sahibine gönder.",

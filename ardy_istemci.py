@@ -15,6 +15,7 @@ import ssl
 import sys
 import threading
 import time
+import zlib
 from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -27,7 +28,7 @@ import guncelleme  # noqa: E402
 from kilavuz import kilavuz  # noqa: E402
 from metinler import HATALAR, bolumler, dil, dil_sec, sorular, t, windows_dili  # noqa: E402
 
-SURUM = "1.2.1"
+SURUM = "1.2.2"
 PORT = 9560
 KOKLER = os.path.join(BURASI, "kok-sertifikalar.pem")
 BAGLANMA_SURESI, DENEME = 3, 4
@@ -197,12 +198,12 @@ class Hat:
             self._bag.close()
         self._bag = None
 
-    def _bir(self, yontem, yol, govde):
+    def _bir(self, yontem, yol, govde, kaynak):
         eski = self._ac()
         try:
             self._bag.request(yontem, yol, govde, {
                 "Authorization": "Bearer " + self._ayarlar.anahtar, "X-Cihaz": self._ayarlar.cihaz, "Accept-Encoding": "gzip",
-                "Content-Type": "application/json"})
+                "Content-Type": "application/json", **({"X-Kaynak": kaynak} if kaynak else {})})
             c = self._bag.getresponse()
         except (http.client.RemoteDisconnected, ConnectionError):
             if not eski:
@@ -219,21 +220,21 @@ class Hat:
         self._son = time.monotonic()
         return c.status, ham
 
-    def cagir(self, yontem, yol, govde=None):
+    def cagir(self, yontem, yol, govde=None, kaynak=None):
         if not self._ayarlar.anahtar:
             return hata_cevabi(503, "ayar_yok")
         kod = "baglanti_yok"
         with self._kilit:
             try:
-                sonuc = self._bir(yontem, yol, govde)
+                sonuc = self._bir(yontem, yol, govde, kaynak)
                 if sonuc is None:
                     self.kapat()
-                    sonuc = self._bir(yontem, yol, govde)
+                    sonuc = self._bir(yontem, yol, govde, kaynak)
             except ssl.SSLCertVerificationError:
                 sonuc, kod = None, "sertifika"
             except socket.gaierror:
                 sonuc, kod = None, "adres_yok"
-            except (OSError, EOFError, http.client.HTTPException, IstemciHatasi):
+            except (OSError, EOFError, zlib.error, http.client.HTTPException, IstemciHatasi):
                 sonuc = None
             if sonuc is None:
                 self.kapat()
@@ -246,7 +247,14 @@ class Hat:
         except (ValueError, KeyError, TypeError, RecursionError):
             return hata_cevabi(503, "baglanti_yok")
         kod = kod_oku(durum, ham)
-        return hata_cevabi(durum, kod) if kod in HATALAR else (durum, ham)
+        if durum == 200:
+            return durum, ham
+        if kod in HATALAR:
+            return hata_cevabi(durum, kod)
+        # Karşıdan gelen serbest metin geçmez: bunu Claude gibi bir araç talimat sanabilirdi.
+        kod = kod if re.fullmatch(r"[a-z0-9_]{1,40}", kod) else "bilinmeyen"
+        metin = "no walkable way to that destination" if kod == "walk_unreachable" else t("beklenmeyen", kod=kod)
+        return durum, json.dumps({"detail": {"code": kod, "message": metin}}, ensure_ascii=False).encode()
 
 
 def sozluk(ham):
@@ -285,13 +293,13 @@ class Istemci:
         self._uyandir = threading.Event()
         self._dur = False
 
-    def n8ro_istegi(self, yontem, yol, govde):
+    def n8ro_istegi(self, yontem, yol, govde, kaynak=None):
         self.son_n8ro = bas = time.monotonic()
-        cevap = self.hareket.cagir(yontem, yol, govde)
+        cevap = self.hareket.cagir(yontem, yol, govde, kaynak)
         # Boş kaldığı için koltuğu gittiyse ve bekleyen yoksa kişi fark etmeden geri alınır.
         if yol == "/session/step" and kod_oku(*cevap) == "koltuk_yok":
             if self._kuyruk_iste("POST", "/kuyruk/katil").get("durum") == "koltukta":
-                cevap = self.hareket.cagir(yontem, yol, govde)
+                cevap = self.hareket.cagir(yontem, yol, govde, kaynak)
         if yol == "/session/step" and cevap[0] == 200:
             self.gecikme = round((time.monotonic() - bas) * 1000)
         return cevap
@@ -483,7 +491,8 @@ class Isleyici(BaseHTTPRequestHandler):
         if int(boy) > GOVDE_SINIRI:
             return self._red(413)
         govde = self.rfile.read(int(boy)) if self.command == "POST" else None
-        self._yaz(*self.server.istemci.n8ro_istegi(self.command, self.path, govde))
+        # N8RO bir web sayfasından ister (Origin var), Claude'un betiği yazmaz. Geçit ikisine ayrı hareket oturumu açar.
+        self._yaz(*self.server.istemci.n8ro_istegi(self.command, self.path, govde, "n8ro" if kaynak else "diger"))
 
     do_GET = do_POST = do_OPTIONS = _isle
 
